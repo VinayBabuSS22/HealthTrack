@@ -1,121 +1,211 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useCallback, useEffect, useState } from 'react'
+import { Activity, HeartPulse, LoaderCircle, UserRound } from 'lucide-react'
+import HealthLogForm from './components/HealthLogForm.jsx'
+import { createHealthLog, getCurrentPatient } from './services/healthTrackApi.js'
 import './App.css'
 
+function getProfileErrorMessage(error) {
+  return (
+    error.response?.data?.error?.message ||
+    (error.response
+      ? 'The patient profile could not be loaded.'
+      : 'Could not connect to HealthTrack. Check that the API server is running.')
+  )
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [patient, setPatient] = useState(null)
+  const [profileStatus, setProfileStatus] = useState('loading')
+  const [profileError, setProfileError] = useState('')
+
+  const loadPatient = useCallback(async () => {
+    setProfileStatus('loading')
+    setProfileError('')
+
+    try {
+      const currentPatient = await getCurrentPatient()
+      setPatient(currentPatient)
+      setProfileStatus('ready')
+    } catch (error) {
+      setProfileError(getProfileErrorMessage(error))
+      setProfileStatus('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    let isActive = true
+
+    getCurrentPatient()
+      .then((currentPatient) => {
+        if (isActive) {
+          setPatient(currentPatient)
+          setProfileStatus('ready')
+        }
+      })
+      .catch((error) => {
+        if (isActive) {
+          setProfileError(getProfileErrorMessage(error))
+          setProfileStatus('error')
+        }
+      })
+
+    return () => {
+      isActive = false
+    }
+  }, [])
+
+  const handleLogSubmit = async (healthLog) => {
+    await createHealthLog(healthLog)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#home" aria-label="HealthTrack home">
+          <span className="brand-mark">
+            <HeartPulse size={21} strokeWidth={2.2} aria-hidden="true" />
+          </span>
+          <span>HealthTrack</span>
+        </a>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+        <div className="header-patient" aria-live="polite">
+          {profileStatus === 'loading' ? (
+            <span className="header-loading">
+              <LoaderCircle size={16} className="spin" aria-hidden="true" />
+              Loading profile
+            </span>
+          ) : profileStatus === 'ready' ? (
+            <>
+              <span className="header-avatar">
+                <UserRound size={18} aria-hidden="true" />
+              </span>
+              <span className="header-patient-copy">
+                <strong>{patient.name}</strong>
+                <span>{patient.patientId}</span>
+              </span>
+            </>
+          ) : (
+            <span className="header-loading">Profile unavailable</span>
+          )}
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <main id="home" className="dashboard">
+        <section className="welcome-section" aria-labelledby="welcome-heading">
+          <div className="welcome-copy">
+            <p className="eyebrow">
+              <Activity size={15} aria-hidden="true" />
+              PERSONAL HEALTH JOURNAL
+            </p>
+            <h1 id="welcome-heading">
+              {profileStatus === 'ready' ? `Hello, ${patient.name.split(' ')[0]}.` : 'Your health, in focus.'}
+            </h1>
+            <p className="welcome-description">
+              Keep a clear record of how you feel, one day at a time.
+            </p>
+          </div>
+          <div className="welcome-note">
+            <span className="welcome-note-icon">
+              <HeartPulse size={19} aria-hidden="true" />
+            </span>
+            <span>Small notes can make a helpful history.</span>
+          </div>
+        </section>
+
+        {profileStatus === 'loading' && (
+          <div className="profile-state" role="status">
+            <LoaderCircle size={22} className="spin" aria-hidden="true" />
+            <span>Loading your patient profile…</span>
+          </div>
+        )}
+
+        {profileStatus === 'error' && (
+          <section className="profile-error" role="alert">
+            <div>
+              <h2>We couldn’t load your profile</h2>
+              <p>{profileError}</p>
+            </div>
+            <button className="button button-secondary" type="button" onClick={loadPatient}>
+              Try again
+            </button>
+          </section>
+        )}
+
+        {profileStatus === 'ready' && (
+          <div className="dashboard-grid">
+            <section className="form-card" aria-labelledby="log-form-heading">
+              <div className="card-heading">
+                <div>
+                  <p className="section-kicker">HEALTH JOURNAL</p>
+                  <h2 id="log-form-heading">Log a health update</h2>
+                  <p className="card-description">
+                    Record symptoms and how strongly you experienced them.
+                  </p>
+                </div>
+                <span className="heading-icon">
+                  <Activity size={21} aria-hidden="true" />
+                </span>
+              </div>
+              <HealthLogForm patient={patient} onSubmit={handleLogSubmit} />
+            </section>
+
+            <aside className="dashboard-sidebar" aria-label="Patient information">
+              <section className="profile-card">
+                <p className="section-kicker">PATIENT PROFILE</p>
+                <div className="profile-identity">
+                  <span className="profile-avatar" aria-hidden="true">
+                    <UserRound size={23} />
+                  </span>
+                  <div>
+                    <h2>{patient.name}</h2>
+                    <p>Patient ID: {patient.patientId}</p>
+                  </div>
+                </div>
+                <p className="profile-card-note">
+                  Your health updates are saved to this patient profile.
+                </p>
+              </section>
+
+              <section className="guide-card">
+                <div className="guide-heading">
+                  <span className="guide-icon">
+                    <HeartPulse size={19} aria-hidden="true" />
+                  </span>
+                  <h2>A helpful health log</h2>
+                </div>
+                <ol className="guide-list">
+                  <li>
+                    <span>01</span>
+                    <p>Describe each symptom in your own words.</p>
+                  </li>
+                  <li>
+                    <span>02</span>
+                    <p>Choose a severity from 1 to 10 for each one.</p>
+                  </li>
+                  <li>
+                    <span>03</span>
+                    <p>Add medicines only if you want to report them.</p>
+                  </li>
+                </ol>
+              </section>
+
+              <section className="disclaimer-card">
+                <p className="disclaimer-title">A note about your entries</p>
+                <p>
+                  HealthTrack records information you provide. It does not diagnose
+                  conditions or recommend treatment.
+                </p>
+              </section>
+            </aside>
+          </div>
+        )}
+
+        <footer className="dashboard-footer">
+          <span>HealthTrack</span>
+          <span>For personal record-keeping</span>
+        </footer>
+      </main>
+    </div>
   )
 }
 
