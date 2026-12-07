@@ -1,24 +1,7 @@
 const DailyHealthLog = require('../models/DailyHealthLog');
 const Patient = require('../models/Patient');
-const HttpError = require('../utils/HttpError');
 const { getCalendarDateRange, TIME_ZONE } = require('../utils/calendarDateRange');
-
-function parseDays(value) {
-  if (value === undefined) {
-    return 30;
-  }
-
-  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) {
-    throw new HttpError(400, 'days must be an integer between 1 and 365.');
-  }
-
-  const days = Number(value);
-  if (days > 365) {
-    throw new HttpError(400, 'days must be an integer between 1 and 365.');
-  }
-
-  return days;
-}
+const parseDays = require('../utils/parseDays');
 
 async function getPatientAnalytics(req, res) {
   const patientId = req.params.patientId.trim();

@@ -1,5 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Activity, HeartPulse, LoaderCircle, UserRound } from 'lucide-react'
+import {
+  Activity,
+  Download,
+  HeartPulse,
+  LoaderCircle,
+  UserRound,
+} from 'lucide-react'
 import HealthHistory from './components/HealthHistory.jsx'
 import HealthLogForm from './components/HealthLogForm.jsx'
 import {
@@ -7,6 +13,7 @@ import {
   getCurrentPatient,
   getPatientAnalytics,
   getPatientHistory,
+  getPatientReport,
 } from './services/healthTrackApi.js'
 import './App.css'
 
@@ -51,6 +58,8 @@ function App() {
   const [analyticsData, setAnalyticsData] = useState([])
   const [analyticsStatus, setAnalyticsStatus] = useState('loading')
   const [analyticsError, setAnalyticsError] = useState('')
+  const [reportStatus, setReportStatus] = useState('idle')
+  const [reportError, setReportError] = useState('')
 
   const refreshHistory = useCallback(async (patientId) => {
     setHistoryStatus('loading')
@@ -124,6 +133,31 @@ function App() {
     await createHealthLog(healthLog)
     void refreshHistory(healthLog.patientId)
     void refreshAnalytics(healthLog.patientId)
+  }
+
+  const handleReportDownload = async () => {
+    setReportStatus('downloading')
+    setReportError('')
+
+    try {
+      const report = await getPatientReport(patient.patientId, 30)
+      const reportUrl = URL.createObjectURL(report)
+      const downloadLink = document.createElement('a')
+      downloadLink.href = reportUrl
+      downloadLink.download = `healthtrack-report-${patient.patientId}.pdf`
+      document.body.appendChild(downloadLink)
+      downloadLink.click()
+      downloadLink.remove()
+      window.setTimeout(() => URL.revokeObjectURL(reportUrl), 1000)
+      setReportStatus('idle')
+    } catch (error) {
+      setReportError(
+        error.response
+          ? 'The health report could not be generated. Please try again.'
+          : 'Could not connect to HealthTrack. Check that the API server is running.',
+      )
+      setReportStatus('error')
+    }
   }
 
   return (
@@ -282,6 +316,35 @@ function App() {
                 onRetry={() => refreshAnalytics(patient.patientId)}
               />
             </Suspense>
+            <section className="report-download" aria-labelledby="report-download-heading">
+              <div>
+                <p className="section-kicker">SHAREABLE SUMMARY</p>
+                <h2 id="report-download-heading">Your health report</h2>
+                <p className="report-download-description">
+                  Download a PDF of your reported health updates from the last 30 days.
+                </p>
+                {reportStatus === 'error' && (
+                  <p className="report-download-error" role="alert">
+                    {reportError}
+                  </p>
+                )}
+              </div>
+              <button
+                className="button button-primary report-download-button"
+                type="button"
+                onClick={handleReportDownload}
+                disabled={reportStatus === 'downloading'}
+              >
+                {reportStatus === 'downloading' ? (
+                  <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                ) : (
+                  <Download size={16} aria-hidden="true" />
+                )}
+                {reportStatus === 'downloading'
+                  ? 'Preparing report…'
+                  : 'Download Health Report'}
+              </button>
+            </section>
             <HealthHistory
               records={historyRecords}
               status={historyStatus}

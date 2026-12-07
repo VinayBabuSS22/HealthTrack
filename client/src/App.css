@@ -710,6 +710,44 @@
   white-space: nowrap;
 }
 
+.report-download {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 21px 26px;
+  background: #fff;
+  border: 1px solid #e7eef0;
+  border-radius: 16px;
+  box-shadow: 0 8px 26px rgba(34, 69, 78, 0.045);
+}
+
+.report-download h2 {
+  margin: 0;
+  color: #203d46;
+  font-size: 17px;
+  font-weight: 670;
+  letter-spacing: -0.3px;
+}
+
+.report-download-description {
+  margin-top: 5px;
+  color: #7a8a90;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.report-download-error {
+  margin-top: 8px;
+  color: #984347;
+  font-size: 11px;
+}
+
+.report-download-button {
+  flex: 0 0 auto;
+}
+
 .history-list {
   display: grid;
   margin: 0;
@@ -1121,6 +1159,12 @@
 
   .dashboard-sidebar {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .report-download {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 19px;
   }
 
   .profile-card {

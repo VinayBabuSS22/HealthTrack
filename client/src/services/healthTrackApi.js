@@ -24,3 +24,11 @@ export async function getPatientAnalytics(patientId, days = 30) {
   )
   return response.data.data
 }
+
+export async function getPatientReport(patientId, days = 30) {
+  const response = await api.get(
+    `/patients/${encodeURIComponent(patientId)}/report`,
+    { params: { days }, responseType: 'blob' },
+  )
+  return response.data
+}
