@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Activity, HeartPulse, LoaderCircle, UserRound } from 'lucide-react'
+import HealthHistory from './components/HealthHistory.jsx'
 import HealthLogForm from './components/HealthLogForm.jsx'
-import { createHealthLog, getCurrentPatient } from './services/healthTrackApi.js'
+import {
+  createHealthLog,
+  getCurrentPatient,
+  getPatientHistory,
+} from './services/healthTrackApi.js'
 import './App.css'
 
 function getProfileErrorMessage(error) {
@@ -13,10 +18,36 @@ function getProfileErrorMessage(error) {
   )
 }
 
+function getHistoryErrorMessage(error) {
+  return (
+    error.response?.data?.error?.message ||
+    (error.response
+      ? 'Health history could not be loaded.'
+      : 'Could not connect to HealthTrack. Check that the API server is running.')
+  )
+}
+
 function App() {
   const [patient, setPatient] = useState(null)
   const [profileStatus, setProfileStatus] = useState('loading')
   const [profileError, setProfileError] = useState('')
+  const [historyRecords, setHistoryRecords] = useState([])
+  const [historyStatus, setHistoryStatus] = useState('loading')
+  const [historyError, setHistoryError] = useState('')
+
+  const refreshHistory = useCallback(async (patientId) => {
+    setHistoryStatus('loading')
+    setHistoryError('')
+
+    try {
+      const records = await getPatientHistory(patientId)
+      setHistoryRecords(records)
+      setHistoryStatus('ready')
+    } catch (error) {
+      setHistoryError(getHistoryErrorMessage(error))
+      setHistoryStatus('error')
+    }
+  }, [])
 
   const loadPatient = useCallback(async () => {
     setProfileStatus('loading')
@@ -26,11 +57,12 @@ function App() {
       const currentPatient = await getCurrentPatient()
       setPatient(currentPatient)
       setProfileStatus('ready')
+      void refreshHistory(currentPatient.patientId)
     } catch (error) {
       setProfileError(getProfileErrorMessage(error))
       setProfileStatus('error')
     }
-  }, [])
+  }, [refreshHistory])
 
   useEffect(() => {
     let isActive = true
@@ -40,6 +72,7 @@ function App() {
         if (isActive) {
           setPatient(currentPatient)
           setProfileStatus('ready')
+          void refreshHistory(currentPatient.patientId)
         }
       })
       .catch((error) => {
@@ -52,10 +85,11 @@ function App() {
     return () => {
       isActive = false
     }
-  }, [])
+  }, [refreshHistory])
 
   const handleLogSubmit = async (healthLog) => {
     await createHealthLog(healthLog)
+    void refreshHistory(healthLog.patientId)
   }
 
   return (
@@ -132,72 +166,80 @@ function App() {
         )}
 
         {profileStatus === 'ready' && (
-          <div className="dashboard-grid">
-            <section className="form-card" aria-labelledby="log-form-heading">
-              <div className="card-heading">
-                <div>
-                  <p className="section-kicker">HEALTH JOURNAL</p>
-                  <h2 id="log-form-heading">Log a health update</h2>
-                  <p className="card-description">
-                    Record symptoms and how strongly you experienced them.
-                  </p>
-                </div>
-                <span className="heading-icon">
-                  <Activity size={21} aria-hidden="true" />
-                </span>
-              </div>
-              <HealthLogForm patient={patient} onSubmit={handleLogSubmit} />
-            </section>
-
-            <aside className="dashboard-sidebar" aria-label="Patient information">
-              <section className="profile-card">
-                <p className="section-kicker">PATIENT PROFILE</p>
-                <div className="profile-identity">
-                  <span className="profile-avatar" aria-hidden="true">
-                    <UserRound size={23} />
-                  </span>
+          <>
+            <div className="dashboard-grid">
+              <section className="form-card" aria-labelledby="log-form-heading">
+                <div className="card-heading">
                   <div>
-                    <h2>{patient.name}</h2>
-                    <p>Patient ID: {patient.patientId}</p>
+                    <p className="section-kicker">HEALTH JOURNAL</p>
+                    <h2 id="log-form-heading">Log a health update</h2>
+                    <p className="card-description">
+                      Record symptoms and how strongly you experienced them.
+                    </p>
                   </div>
-                </div>
-                <p className="profile-card-note">
-                  Your health updates are saved to this patient profile.
-                </p>
-              </section>
-
-              <section className="guide-card">
-                <div className="guide-heading">
-                  <span className="guide-icon">
-                    <HeartPulse size={19} aria-hidden="true" />
+                  <span className="heading-icon">
+                    <Activity size={21} aria-hidden="true" />
                   </span>
-                  <h2>A helpful health log</h2>
                 </div>
-                <ol className="guide-list">
-                  <li>
-                    <span>01</span>
-                    <p>Describe each symptom in your own words.</p>
-                  </li>
-                  <li>
-                    <span>02</span>
-                    <p>Choose a severity from 1 to 10 for each one.</p>
-                  </li>
-                  <li>
-                    <span>03</span>
-                    <p>Add medicines only if you want to report them.</p>
-                  </li>
-                </ol>
+                <HealthLogForm patient={patient} onSubmit={handleLogSubmit} />
               </section>
 
-              <section className="disclaimer-card">
-                <p className="disclaimer-title">A note about your entries</p>
-                <p>
-                  HealthTrack records information you provide. It does not diagnose
-                  conditions or recommend treatment.
-                </p>
-              </section>
-            </aside>
-          </div>
+              <aside className="dashboard-sidebar" aria-label="Patient information">
+                <section className="profile-card">
+                  <p className="section-kicker">PATIENT PROFILE</p>
+                  <div className="profile-identity">
+                    <span className="profile-avatar" aria-hidden="true">
+                      <UserRound size={23} />
+                    </span>
+                    <div>
+                      <h2>{patient.name}</h2>
+                      <p>Patient ID: {patient.patientId}</p>
+                    </div>
+                  </div>
+                  <p className="profile-card-note">
+                    Your health updates are saved to this patient profile.
+                  </p>
+                </section>
+
+                <section className="guide-card">
+                  <div className="guide-heading">
+                    <span className="guide-icon">
+                      <HeartPulse size={19} aria-hidden="true" />
+                    </span>
+                    <h2>A helpful health log</h2>
+                  </div>
+                  <ol className="guide-list">
+                    <li>
+                      <span>01</span>
+                      <p>Describe each symptom in your own words.</p>
+                    </li>
+                    <li>
+                      <span>02</span>
+                      <p>Choose a severity from 1 to 10 for each one.</p>
+                    </li>
+                    <li>
+                      <span>03</span>
+                      <p>Add medicines only if you want to report them.</p>
+                    </li>
+                  </ol>
+                </section>
+
+                <section className="disclaimer-card">
+                  <p className="disclaimer-title">A note about your entries</p>
+                  <p>
+                    HealthTrack records information you provide. It does not diagnose
+                    conditions or recommend treatment.
+                  </p>
+                </section>
+              </aside>
+            </div>
+            <HealthHistory
+              records={historyRecords}
+              status={historyStatus}
+              error={historyError}
+              onRetry={() => refreshHistory(patient.patientId)}
+            />
+          </>
         )}
 
         <footer className="dashboard-footer">

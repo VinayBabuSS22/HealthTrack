@@ -9,3 +9,10 @@ export async function createHealthLog(healthLog) {
   const response = await api.post('/symptoms', healthLog)
   return response.data.data
 }
+
+export async function getPatientHistory(patientId) {
+  const response = await api.get(
+    `/patients/${encodeURIComponent(patientId)}/symptoms`,
+  )
+  return response.data.data
+}
