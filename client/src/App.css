@@ -551,6 +551,123 @@
   gap: 15px;
 }
 
+.analytics-card {
+  margin-top: 22px;
+  padding: 24px 28px 18px;
+  background: #fff;
+  border: 1px solid #e7eef0;
+  border-radius: 16px;
+  box-shadow: 0 8px 26px rgba(34, 69, 78, 0.045);
+}
+
+.analytics-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.analytics-header h2 {
+  margin: 0;
+  color: #203d46;
+  font-size: 19px;
+  font-weight: 670;
+  letter-spacing: -0.35px;
+}
+
+.analytics-subtitle {
+  margin-top: 5px;
+  color: #7a8a90;
+  font-size: 11px;
+}
+
+.analytics-icon {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  color: #31817e;
+  background: #edf7f5;
+  border-radius: 11px;
+}
+
+.chart-frame {
+  width: 100%;
+  height: 255px;
+  margin-top: 14px;
+}
+
+.chart-tooltip {
+  display: grid;
+  gap: 4px;
+  min-width: 154px;
+  padding: 11px 12px;
+  background: #fff;
+  border: 1px solid #e3ecec;
+  border-radius: 9px;
+  box-shadow: 0 8px 22px rgba(34, 69, 78, 0.12);
+}
+
+.chart-tooltip p {
+  margin-bottom: 2px;
+  color: #39545a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.chart-tooltip span {
+  color: #829196;
+  font-size: 10px;
+}
+
+.chart-tooltip strong {
+  color: #277b79;
+  font-size: 13px;
+}
+
+.analytics-footnote {
+  margin-top: 4px;
+  color: #89979b;
+  font-size: 10px;
+}
+
+.analytics-state,
+.analytics-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 210px;
+  color: #70858a;
+  font-size: 11px;
+}
+
+.analytics-state .spin {
+  width: 18px;
+  height: 18px;
+}
+
+.analytics-empty {
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+}
+
+.analytics-empty span {
+  color: #89979b;
+  font-size: 10px;
+}
+
+.analytics-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 150px;
+  color: #984347;
+  font-size: 11px;
+}
+
 .history-section {
   margin-top: 22px;
   padding: 25px 28px;
@@ -1013,6 +1130,10 @@
   .history-section {
     padding: 21px 19px;
   }
+
+  .analytics-card {
+    padding: 21px 19px 16px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1098,6 +1219,14 @@
 
   .history-section {
     padding: 18px 15px;
+  }
+
+  .analytics-card {
+    padding: 18px 15px 15px;
+  }
+
+  .chart-frame {
+    height: 220px;
   }
 
   .history-entry {

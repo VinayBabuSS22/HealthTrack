@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Activity, HeartPulse, LoaderCircle, UserRound } from 'lucide-react'
 import HealthHistory from './components/HealthHistory.jsx'
 import HealthLogForm from './components/HealthLogForm.jsx'
 import {
   createHealthLog,
   getCurrentPatient,
+  getPatientAnalytics,
   getPatientHistory,
 } from './services/healthTrackApi.js'
 import './App.css'
+
+const SymptomSeverityChart = lazy(
+  () => import('./components/SymptomSeverityChart.jsx'),
+)
 
 function getProfileErrorMessage(error) {
   return (
@@ -27,6 +32,15 @@ function getHistoryErrorMessage(error) {
   )
 }
 
+function getAnalyticsErrorMessage(error) {
+  return (
+    error.response?.data?.error?.message ||
+    (error.response
+      ? 'Symptom severity trends could not be loaded.'
+      : 'Could not connect to HealthTrack. Check that the API server is running.')
+  )
+}
+
 function App() {
   const [patient, setPatient] = useState(null)
   const [profileStatus, setProfileStatus] = useState('loading')
@@ -34,6 +48,9 @@ function App() {
   const [historyRecords, setHistoryRecords] = useState([])
   const [historyStatus, setHistoryStatus] = useState('loading')
   const [historyError, setHistoryError] = useState('')
+  const [analyticsData, setAnalyticsData] = useState([])
+  const [analyticsStatus, setAnalyticsStatus] = useState('loading')
+  const [analyticsError, setAnalyticsError] = useState('')
 
   const refreshHistory = useCallback(async (patientId) => {
     setHistoryStatus('loading')
@@ -49,6 +66,20 @@ function App() {
     }
   }, [])
 
+  const refreshAnalytics = useCallback(async (patientId) => {
+    setAnalyticsStatus('loading')
+    setAnalyticsError('')
+
+    try {
+      const points = await getPatientAnalytics(patientId, 30)
+      setAnalyticsData(points)
+      setAnalyticsStatus('ready')
+    } catch (error) {
+      setAnalyticsError(getAnalyticsErrorMessage(error))
+      setAnalyticsStatus('error')
+    }
+  }, [])
+
   const loadPatient = useCallback(async () => {
     setProfileStatus('loading')
     setProfileError('')
@@ -58,11 +89,12 @@ function App() {
       setPatient(currentPatient)
       setProfileStatus('ready')
       void refreshHistory(currentPatient.patientId)
+      void refreshAnalytics(currentPatient.patientId)
     } catch (error) {
       setProfileError(getProfileErrorMessage(error))
       setProfileStatus('error')
     }
-  }, [refreshHistory])
+  }, [refreshAnalytics, refreshHistory])
 
   useEffect(() => {
     let isActive = true
@@ -73,6 +105,7 @@ function App() {
           setPatient(currentPatient)
           setProfileStatus('ready')
           void refreshHistory(currentPatient.patientId)
+          void refreshAnalytics(currentPatient.patientId)
         }
       })
       .catch((error) => {
@@ -85,11 +118,12 @@ function App() {
     return () => {
       isActive = false
     }
-  }, [refreshHistory])
+  }, [refreshAnalytics, refreshHistory])
 
   const handleLogSubmit = async (healthLog) => {
     await createHealthLog(healthLog)
     void refreshHistory(healthLog.patientId)
+    void refreshAnalytics(healthLog.patientId)
   }
 
   return (
@@ -233,6 +267,21 @@ function App() {
                 </section>
               </aside>
             </div>
+            <Suspense
+              fallback={
+                <div className="analytics-state" role="status">
+                  <LoaderCircle size={20} className="spin" aria-hidden="true" />
+                  <span>Loading symptom trends…</span>
+                </div>
+              }
+            >
+              <SymptomSeverityChart
+                data={analyticsData}
+                status={analyticsStatus}
+                error={analyticsError}
+                onRetry={() => refreshAnalytics(patient.patientId)}
+              />
+            </Suspense>
             <HealthHistory
               records={historyRecords}
               status={historyStatus}

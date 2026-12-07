@@ -16,3 +16,11 @@ export async function getPatientHistory(patientId) {
   )
   return response.data.data
 }
+
+export async function getPatientAnalytics(patientId, days = 30) {
+  const response = await api.get(
+    `/patients/${encodeURIComponent(patientId)}/analytics`,
+    { params: { days } },
+  )
+  return response.data.data
+}
