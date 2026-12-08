@@ -53,21 +53,10 @@ function buildSeedRecords(now = new Date()) {
       });
     }
 
-    let medicines = [];
-    if (index % 6 === 1) {
-      medicines = [{ name: 'Sample medicine A', notes: 'Synthetic example entry.' }];
-    } else if (index % 11 === 5) {
-      medicines = [
-        { name: 'Sample medicine A' },
-        { name: 'Sample medicine B', dosage: 'Example dosage' },
-      ];
-    }
-
     return {
       patientId: PATIENT_ID,
       timestamp: fromZonedTime(`${dateKey}T12:15:00`, TIME_ZONE),
       symptoms,
-      medicines,
       source: 'seed',
     };
   });
@@ -92,11 +81,23 @@ async function seedDatabase() {
         }
       );
 
-      await DailyHealthLog.deleteMany(
-        { patientId: PATIENT_ID, source: 'seed' },
-        { session }
+      await DailyHealthLog.bulkWrite(
+        records.map((record) => ({
+          updateOne: {
+            filter: {
+              patientId: PATIENT_ID,
+              source: 'seed',
+              timestamp: record.timestamp,
+            },
+            update: {
+              $set: record,
+              $setOnInsert: { createdAt: new Date() },
+            },
+            upsert: true,
+          },
+        })),
+        { session },
       );
-      await DailyHealthLog.insertMany(records, { session });
     });
 
     console.log(`Seeded ${PATIENT_ID} with ${records.length} synthetic daily records.`);

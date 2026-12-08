@@ -17,25 +17,6 @@ const symptomSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const medicineSchema = new mongoose.Schema(
-  {
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    dosage: {
-      type: String,
-      trim: true,
-    },
-    notes: {
-      type: String,
-      trim: true,
-    },
-  },
-  { _id: false }
-);
-
 const dailyHealthLogSchema = new mongoose.Schema({
   patientId: {
     type: String,
@@ -54,10 +35,6 @@ const dailyHealthLogSchema = new mongoose.Schema({
       validator: (symptoms) => symptoms.length > 0,
       message: 'A health log must contain at least one symptom.',
     },
-  },
-  medicines: {
-    type: [medicineSchema],
-    default: [],
   },
   createdAt: {
     type: Date,

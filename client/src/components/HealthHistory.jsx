@@ -4,7 +4,6 @@ import {
   Clock3,
   ClipboardList,
   LoaderCircle,
-  Pill,
   RefreshCw,
 } from 'lucide-react'
 
@@ -125,30 +124,6 @@ function HealthHistory({ records, status, error, onRetry }) {
                           </li>
                         ))}
                       </ul>
-                    </section>
-
-                    <section className="history-detail medicine-detail">
-                      <h4>
-                        <Pill size={14} aria-hidden="true" />
-                        Medicines used
-                      </h4>
-                      {record.medicines.length > 0 ? (
-                        <ul className="history-medicines">
-                          {record.medicines.map((medicine, medicineIndex) => (
-                            <li key={`${medicine.name}-${medicineIndex}`}>
-                              <span className="medicine-name">{medicine.name}</span>
-                              {medicine.dosage && (
-                                <span className="medicine-meta">{medicine.dosage}</span>
-                              )}
-                              {medicine.notes && (
-                                <span className="medicine-notes">{medicine.notes}</span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="no-medicines">No medicines reported.</p>
-                      )}
                     </section>
                   </div>
                 </article>

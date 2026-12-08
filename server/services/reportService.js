@@ -163,25 +163,6 @@ function drawSymptom(document, symptom, contentX, contentWidth) {
     });
 }
 
-function drawMedicine(document, medicine, contentX, contentWidth) {
-  ensurePageSpace(document, 24);
-  const details = [
-    medicine.dosage ? `Dosage: ${medicine.dosage}` : '',
-    medicine.notes ? `Notes: ${medicine.notes}` : '',
-  ]
-    .filter(Boolean)
-    .join(' | ');
-
-  document
-    .font('Helvetica')
-    .fontSize(9)
-    .fillColor('#334d54')
-    .text(`- ${medicine.name}${details ? ` (${details})` : ''}`, contentX, document.y, {
-      width: contentWidth,
-      lineGap: 2,
-    });
-}
-
 function createHealthReportDocument({ patient, records, range }) {
   const document = new PDFDocument({
     size: 'A4',
@@ -241,28 +222,6 @@ function createHealthReportDocument({ patient, records, range }) {
       document.moveDown(0.2);
       for (const symptom of record.symptoms) {
         drawSymptom(document, symptom, contentX + 8, contentWidth - 8);
-      }
-
-      document.moveDown(0.4);
-      document
-        .font('Helvetica-Bold')
-        .fontSize(9)
-        .fillColor('#526d73')
-        .text('Medicines Used', contentX, document.y, { width: contentWidth });
-      document.moveDown(0.2);
-
-      if (record.medicines.length === 0) {
-        document
-          .font('Helvetica')
-          .fontSize(9)
-          .fillColor('#73858a')
-          .text('No medicines reported.', contentX + 8, document.y, {
-            width: contentWidth - 8,
-          });
-      } else {
-        for (const medicine of record.medicines) {
-          drawMedicine(document, medicine, contentX + 8, contentWidth - 8);
-        }
       }
 
       document.moveDown(0.8);

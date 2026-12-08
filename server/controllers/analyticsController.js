@@ -1,19 +1,10 @@
 const DailyHealthLog = require('../models/DailyHealthLog');
-const Patient = require('../models/Patient');
 const { getCalendarDateRange, TIME_ZONE } = require('../utils/calendarDateRange');
 const parseDays = require('../utils/parseDays');
 
 async function getPatientAnalytics(req, res) {
-  const patientId = req.params.patientId.trim();
-  if (!patientId) {
-    throw new HttpError(400, 'patientId must not be empty.');
-  }
-
+  const patientId = req.patient.patientId;
   const days = parseDays(req.query.days);
-  const patientExists = await Patient.exists({ patientId });
-  if (!patientExists) {
-    throw new HttpError(404, 'Patient not found.');
-  }
 
   const range = getCalendarDateRange(days);
   const data = await DailyHealthLog.aggregate([

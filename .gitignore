@@ -7,3 +7,4 @@ coverage/
 *.log
 .DS_Store
 .fetch-client/
+node_modules

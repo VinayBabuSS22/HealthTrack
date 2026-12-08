@@ -29,26 +29,19 @@ function makePatient() {
   return { patientId: 'PAT001', name: 'Aarav Sharma' };
 }
 
-test('includes patient details, medicines, disclaimer, and newest-first dates', async () => {
+test('includes patient details and symptom information in newest-first order', async () => {
   const range = getCalendarDateRange(30, new Date('2026-12-07T18:00:00.000Z'));
   const records = [
     {
       _id: 'older',
       timestamp: new Date('2026-12-01T06:00:00.000Z'),
       symptoms: [{ description: 'Cough', severity: 4 }],
-      medicines: [],
     },
     {
       _id: 'newer',
       timestamp: new Date('2026-12-02T06:00:00.000Z'),
       symptoms: [{ description: 'Headache', severity: 8 }],
-      medicines: [
-        {
-          name: 'Sample medicine',
-          dosage: '500 mg',
-          notes: 'After lunch',
-        },
-      ],
+      medicines: [{ name: 'Legacy medicine that must not appear' }],
     },
   ];
   const buffer = await renderPdf(
@@ -61,29 +54,26 @@ test('includes patient details, medicines, disclaimer, and newest-first dates', 
   assert(pdfText.includes('patienthealthhistoryreport'));
   assert(pdfText.includes('pat001'));
   assert(pdfText.includes('aaravsharma'));
-  assert(pdfText.includes('samplemedicine'));
-  assert(pdfText.includes('500mg'));
-  assert(pdfText.includes('afterlunch'));
-  assert(pdfText.includes('nomedicinesreported'));
+  assert(pdfText.includes('headache'));
+  assert(pdfText.includes('cough'));
+  assert(!pdfText.includes('legacymedicine'));
   assert(pdfText.includes('notamedicaldiagnosisorprescription'));
   assert(newestDate >= 0);
   assert(olderDate > newestDate);
 });
 
-test('keeps same-day submissions separate and groups each medicine with its submission', async () => {
+test('keeps same-day symptom submissions separate and newest first', async () => {
   const range = getCalendarDateRange(30, new Date('2026-12-07T18:00:00.000Z'));
   const records = [
     {
       _id: 'morning',
       timestamp: new Date('2026-12-02T03:00:00.000Z'),
       symptoms: [{ description: 'Earlier symptom', severity: 3 }],
-      medicines: [{ name: 'Earlier medicine' }],
     },
     {
       _id: 'evening',
       timestamp: new Date('2026-12-02T12:00:00.000Z'),
       symptoms: [{ description: 'Later symptom', severity: 7 }],
-      medicines: [{ name: 'Later medicine' }],
     },
   ];
   const buffer = await renderPdf(
@@ -91,15 +81,11 @@ test('keeps same-day submissions separate and groups each medicine with its subm
   );
   const pdfText = extractPdfText(buffer);
   const laterRecord = pdfText.indexOf('latersymptom');
-  const laterMedicine = pdfText.indexOf('latermedicine');
   const earlierRecord = pdfText.indexOf('earliersymptom');
-  const earlierMedicine = pdfText.indexOf('earliermedicine');
 
   assert.equal((pdfText.match(/wednesday2december2026/g) || []).length, 1);
   assert(laterRecord >= 0);
-  assert(laterMedicine > laterRecord);
-  assert(earlierRecord > laterMedicine);
-  assert(earlierMedicine > earlierRecord);
+  assert(earlierRecord > laterRecord);
 });
 
 test('renders a useful empty state when the reporting period has no records', async () => {
@@ -125,7 +111,6 @@ test('paginates long reports and adds page numbers', async () => {
         severity: (index % 10) + 1,
       },
     ],
-    medicines: [],
   }));
   const buffer = await renderPdf(
     createHealthReportDocument({ patient: makePatient(), records, range }),

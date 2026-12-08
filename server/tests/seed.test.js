@@ -18,8 +18,7 @@ test('builds valid records for each of the last 30 Kolkata dates', async () => {
   assert.equal(dateKeys[0], '2026-11-08');
   assert.equal(dateKeys[29], '2026-12-07');
   assert(records.some((record) => record.symptoms.length > 1));
-  assert(records.some((record) => record.medicines.length > 0));
-  assert(records.some((record) => record.medicines.length === 0));
+  assert(records.every((record) => !Object.hasOwn(record, 'medicines')));
 
   for (const record of records) {
     assert.equal(record.patientId, 'PAT001');

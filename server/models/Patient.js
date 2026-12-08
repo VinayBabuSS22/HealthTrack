@@ -12,6 +12,12 @@ const patientSchema = new mongoose.Schema({
     required: true,
     trim: true,
   },
+  ownerUserId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    unique: true,
+    sparse: true,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

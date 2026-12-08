@@ -4,10 +4,15 @@ import {
   Download,
   HeartPulse,
   LoaderCircle,
+  LogOut,
   UserRound,
 } from 'lucide-react'
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import HealthHistory from './components/HealthHistory.jsx'
 import HealthLogForm from './components/HealthLogForm.jsx'
+import { useAuth } from './hooks/useAuth.js'
+import SignInPage from './pages/SignInPage.jsx'
+import SignUpPage from './pages/SignUpPage.jsx'
 import {
   createHealthLog,
   getCurrentPatient,
@@ -48,7 +53,9 @@ function getAnalyticsErrorMessage(error) {
   )
 }
 
-function App() {
+function DashboardPage() {
+  const { csrfToken, signOut } = useAuth()
+  const navigate = useNavigate()
   const [patient, setPatient] = useState(null)
   const [profileStatus, setProfileStatus] = useState('loading')
   const [profileError, setProfileError] = useState('')
@@ -60,6 +67,7 @@ function App() {
   const [analyticsError, setAnalyticsError] = useState('')
   const [reportStatus, setReportStatus] = useState('idle')
   const [reportError, setReportError] = useState('')
+  const [logoutError, setLogoutError] = useState('')
 
   const refreshHistory = useCallback(async (patientId) => {
     setHistoryStatus('loading')
@@ -130,9 +138,9 @@ function App() {
   }, [refreshAnalytics, refreshHistory])
 
   const handleLogSubmit = async (healthLog) => {
-    await createHealthLog(healthLog)
-    void refreshHistory(healthLog.patientId)
-    void refreshAnalytics(healthLog.patientId)
+    await createHealthLog(healthLog, csrfToken)
+    void refreshHistory(patient.patientId)
+    void refreshAnalytics(patient.patientId)
   }
 
   const handleReportDownload = async () => {
@@ -160,10 +168,24 @@ function App() {
     }
   }
 
+  const handleLogout = async () => {
+    setLogoutError('')
+    try {
+      await signOut()
+      navigate('/signin', { replace: true })
+    } catch (error) {
+      setLogoutError(
+        error.response
+          ? 'You could not be signed out. Please try again.'
+          : 'Could not connect to HealthTrack to end your session.',
+      )
+    }
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#home" aria-label="HealthTrack home">
+        <a className="brand" href="/dashboard#home" aria-label="HealthTrack home">
           <span className="brand-mark">
             <HeartPulse size={21} strokeWidth={2.2} aria-hidden="true" />
           </span>
@@ -190,9 +212,23 @@ function App() {
             <span className="header-loading">Profile unavailable</span>
           )}
         </div>
+        <button
+          className="button button-secondary logout-button"
+          type="button"
+          onClick={handleLogout}
+          aria-label="Sign out"
+        >
+          <LogOut size={15} aria-hidden="true" />
+          <span>Sign out</span>
+        </button>
       </header>
 
       <main id="home" className="dashboard">
+        {logoutError && (
+          <p className="logout-error" role="alert">
+            {logoutError}
+          </p>
+        )}
         <section className="welcome-section" aria-labelledby="welcome-heading">
           <div className="welcome-copy">
             <p className="eyebrow">
@@ -287,7 +323,7 @@ function App() {
                     </li>
                     <li>
                       <span>03</span>
-                      <p>Add medicines only if you want to report them.</p>
+                      <p>Record how strongly each symptom affected you.</p>
                     </li>
                   </ol>
                 </section>
@@ -360,6 +396,64 @@ function App() {
         </footer>
       </main>
     </div>
+  )
+}
+
+function App() {
+  const { status, error, refreshAuth } = useAuth()
+
+  if (status === 'loading') {
+    return (
+      <main className="auth-page" role="status">
+        <div className="auth-loading">
+          <LoaderCircle size={22} className="spin" aria-hidden="true" />
+          <span>Checking your HealthTrack session…</span>
+        </div>
+      </main>
+    )
+  }
+
+  if (status === 'error') {
+    return (
+      <main className="auth-page">
+        <section className="auth-card" role="alert">
+          <h1>HealthTrack is unavailable</h1>
+          <p>{error}</p>
+          <button
+            className="button button-primary auth-submit"
+            type="button"
+            onClick={refreshAuth}
+          >
+            Try again
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  const isAuthenticated = status === 'authenticated'
+
+  return (
+    <Routes>
+      <Route
+        path="/signin"
+        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <SignInPage />}
+      />
+      <Route
+        path="/signup"
+        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <SignUpPage />}
+      />
+      <Route
+        path="/dashboard"
+        element={isAuthenticated ? <DashboardPage /> : <Navigate to="/signin" replace />}
+      />
+      <Route
+        path="*"
+        element={
+          <Navigate to={isAuthenticated ? '/dashboard' : '/signin'} replace />
+        }
+      />
+    </Routes>
   )
 }
 

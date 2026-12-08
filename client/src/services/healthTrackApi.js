@@ -5,8 +5,10 @@ export async function getCurrentPatient() {
   return response.data.data
 }
 
-export async function createHealthLog(healthLog) {
-  const response = await api.post('/symptoms', healthLog)
+export async function createHealthLog(healthLog, csrfToken) {
+  const response = await api.post('/symptoms', healthLog, {
+    headers: { 'X-CSRF-Token': csrfToken },
+  })
   return response.data.data
 }
 

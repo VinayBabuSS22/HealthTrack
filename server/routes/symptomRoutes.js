@@ -3,9 +3,11 @@ const { createHealthLog } = require('../controllers/symptomController');
 const {
   validateCreateHealthLogRequest,
 } = require('../middleware/validateCreateHealthLog');
+const { requireAuth, requireCsrf } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.post('/', validateCreateHealthLogRequest, createHealthLog);
+router.use(requireAuth);
+router.post('/', requireCsrf, validateCreateHealthLogRequest, createHealthLog);
 
 module.exports = router;

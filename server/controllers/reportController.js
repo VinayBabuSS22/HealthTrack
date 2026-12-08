@@ -1,6 +1,4 @@
 const DailyHealthLog = require('../models/DailyHealthLog');
-const Patient = require('../models/Patient');
-const HttpError = require('../utils/HttpError');
 const parseDays = require('../utils/parseDays');
 const { getCalendarDateRange } = require('../utils/calendarDateRange');
 const { createHealthReportDocument } = require('../services/reportService');
@@ -10,19 +8,9 @@ function safeFilenamePart(value) {
 }
 
 async function getPatientReport(req, res, next) {
-  const patientId = req.params.patientId.trim();
-  if (!patientId) {
-    throw new HttpError(400, 'patientId must not be empty.');
-  }
-
+  const patientId = req.patient.patientId;
   const days = parseDays(req.query.days);
-  const patient = await Patient.findOne({ patientId })
-    .select('patientId name')
-    .lean();
-
-  if (!patient) {
-    throw new HttpError(404, 'Patient not found.');
-  }
+  const patient = req.patient;
 
   const range = getCalendarDateRange(days);
   const records = await DailyHealthLog.find({
@@ -33,6 +21,7 @@ async function getPatientReport(req, res, next) {
       $lte: range.asOf,
     },
   })
+    .select('-medicines')
     .sort({ timestamp: -1, _id: -1 })
     .lean();
 

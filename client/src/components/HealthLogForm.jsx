@@ -15,9 +15,7 @@ function getSubmissionError(error) {
 
 function HealthLogForm({ patient, onSubmit }) {
   const nextSymptomId = useRef(2)
-  const nextMedicineId = useRef(1)
   const [symptoms, setSymptoms] = useState([{ id: 1, description: '', severity: '' }])
-  const [medicines, setMedicines] = useState([])
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState({ type: '', message: '' })
   const [isSaving, setIsSaving] = useState(false)
@@ -31,20 +29,6 @@ function HealthLogForm({ patient, onSubmit }) {
     setErrors((current) => {
       const next = { ...current }
       delete next[`symptom-${id}-${field}`]
-      return next
-    })
-    setStatus({ type: '', message: '' })
-  }
-
-  const updateMedicine = (id, field, value) => {
-    setMedicines((current) =>
-      current.map((medicine) =>
-        medicine.id === id ? { ...medicine, [field]: value } : medicine,
-      ),
-    )
-    setErrors((current) => {
-      const next = { ...current }
-      delete next[`medicine-${id}-name`]
       return next
     })
     setStatus({ type: '', message: '' })
@@ -68,23 +52,6 @@ function HealthLogForm({ patient, onSubmit }) {
     })
   }
 
-  const addMedicine = () => {
-    setMedicines((current) => [
-      ...current,
-      { id: nextMedicineId.current++, name: '', dosage: '', notes: '' },
-    ])
-    setStatus({ type: '', message: '' })
-  }
-
-  const removeMedicine = (id) => {
-    setMedicines((current) => current.filter((medicine) => medicine.id !== id))
-    setErrors((current) => {
-      const next = { ...current }
-      delete next[`medicine-${id}-name`]
-      return next
-    })
-  }
-
   const handleSubmit = async (event) => {
     event.preventDefault()
     setStatus({ type: '', message: '' })
@@ -101,12 +68,6 @@ function HealthLogForm({ patient, onSubmit }) {
       }
     })
 
-    medicines.forEach((medicine) => {
-      if (!medicine.name.trim()) {
-        nextErrors[`medicine-${medicine.id}-name`] = 'Enter a medicine name or remove this row.'
-      }
-    })
-
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
       setStatus({ type: 'error', message: 'Please fix the highlighted fields before saving.' })
@@ -116,22 +77,14 @@ function HealthLogForm({ patient, onSubmit }) {
     setIsSaving(true)
     try {
       await onSubmit({
-        patientId: patient.patientId,
         symptoms: symptoms.map(({ description, severity }) => ({
           description: description.trim(),
           severity: Number(severity),
-        })),
-        medicines: medicines.map(({ name, dosage, notes }) => ({
-          name: name.trim(),
-          ...(dosage.trim() ? { dosage: dosage.trim() } : {}),
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
         })),
       })
 
       setSymptoms([{ id: 1, description: '', severity: '' }])
       nextSymptomId.current = 2
-      setMedicines([])
-      nextMedicineId.current = 1
       setErrors({})
       setStatus({ type: 'success', message: 'Your health update was saved.' })
     } catch (error) {
@@ -244,103 +197,6 @@ function HealthLogForm({ patient, onSubmit }) {
         <button className="text-button add-button" type="button" onClick={addSymptom}>
           <Plus size={17} aria-hidden="true" />
           Add another symptom
-        </button>
-
-        <div className="form-divider" />
-
-        <div className="form-section-heading medicine-heading">
-          <div>
-            <h3>Medicines Used <span>(Optional)</span></h3>
-            <p>Include medicines you used, if you’d like to record them.</p>
-          </div>
-        </div>
-
-        {medicines.length > 0 && (
-          <div className="medicine-list">
-            {medicines.map((medicine, index) => {
-              const nameError = errors[`medicine-${medicine.id}-name`]
-
-              return (
-                <div className="medicine-entry" key={medicine.id}>
-                  <div className="medicine-entry-heading">
-                    <span>Medicine {index + 1}</span>
-                    <button
-                      className="text-button remove-medicine-button"
-                      type="button"
-                      onClick={() => removeMedicine(medicine.id)}
-                      aria-label={`Remove medicine ${index + 1}`}
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                      Remove
-                    </button>
-                  </div>
-                  <div className="medicine-fields">
-                    <div className="field-group">
-                      <label htmlFor={`medicine-name-${medicine.id}`}>Medicine name</label>
-                      <input
-                        id={`medicine-name-${medicine.id}`}
-                        type="text"
-                        maxLength={100}
-                        autoComplete="off"
-                        placeholder="e.g. Paracetamol"
-                        value={medicine.name}
-                        onChange={(event) =>
-                          updateMedicine(medicine.id, 'name', event.target.value)
-                        }
-                        aria-invalid={Boolean(nameError)}
-                        aria-describedby={
-                          nameError ? `medicine-name-error-${medicine.id}` : undefined
-                        }
-                      />
-                      {nameError && (
-                        <span
-                          className="field-error"
-                          id={`medicine-name-error-${medicine.id}`}
-                        >
-                          {nameError}
-                        </span>
-                      )}
-                    </div>
-                    <div className="field-group">
-                      <label htmlFor={`medicine-dosage-${medicine.id}`}>
-                        Dosage <span className="optional-label">Optional</span>
-                      </label>
-                      <input
-                        id={`medicine-dosage-${medicine.id}`}
-                        type="text"
-                        maxLength={100}
-                        placeholder="e.g. 500 mg"
-                        value={medicine.dosage}
-                        onChange={(event) =>
-                          updateMedicine(medicine.id, 'dosage', event.target.value)
-                        }
-                      />
-                    </div>
-                    <div className="field-group medicine-notes-field">
-                      <label htmlFor={`medicine-notes-${medicine.id}`}>
-                        Notes <span className="optional-label">Optional</span>
-                      </label>
-                      <textarea
-                        id={`medicine-notes-${medicine.id}`}
-                        rows="2"
-                        maxLength={300}
-                        placeholder="Add a note if helpful"
-                        value={medicine.notes}
-                        onChange={(event) =>
-                          updateMedicine(medicine.id, 'notes', event.target.value)
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        <button className="text-button add-button medicine-add-button" type="button" onClick={addMedicine}>
-          <Plus size={17} aria-hidden="true" />
-          Add medicine
         </button>
       </fieldset>
 

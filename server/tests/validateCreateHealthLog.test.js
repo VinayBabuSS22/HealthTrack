@@ -9,9 +9,8 @@ function assertInvalid(input) {
   );
 }
 
-test('normalizes multiple symptoms and accepts no medicines', () => {
+test('normalizes multiple symptom entries without accepting client ownership', () => {
   const result = validateCreateHealthLog({
-    patientId: ' PAT001 ',
     symptoms: [
       { description: ' Headache ', severity: 8 },
       { description: 'Fever', severity: 6 },
@@ -19,52 +18,39 @@ test('normalizes multiple symptoms and accepts no medicines', () => {
   });
 
   assert.deepEqual(result, {
-    patientId: 'PAT001',
     symptoms: [
       { description: 'Headache', severity: 8 },
       { description: 'Fever', severity: 6 },
     ],
-    medicines: [],
   });
 });
 
-test('accepts multiple medicines and trims optional fields', () => {
-  const result = validateCreateHealthLog({
+test('rejects client-supplied patient identifiers and legacy fields', () => {
+  const validSymptoms = [{ description: 'Pain', severity: 8 }];
+
+  assertInvalid({
     patientId: 'PAT001',
-    symptoms: [{ description: 'Cough', severity: 4 }],
-    medicines: [
-      { name: ' Medicine A ', dosage: ' 10 mg ', notes: ' After lunch ' },
-      { name: 'Medicine B' },
-    ],
+    symptoms: validSymptoms,
+    medicines: [{ name: 'Legacy entry' }],
   });
-
-  assert.deepEqual(result.medicines, [
-    { name: 'Medicine A', dosage: '10 mg', notes: 'After lunch' },
-    { name: 'Medicine B' },
-  ]);
+  assertInvalid({ patientId: 'PAT001', symptoms: validSymptoms });
+  assertInvalid({
+    symptoms: validSymptoms,
+    timestamp: '2026-01-01T00:00:00.000Z',
+  });
 });
 
-test('rejects malformed, incomplete, out-of-range, and client-timestamp input', () => {
+test('rejects malformed, incomplete, and out-of-range symptom input', () => {
   const invalidInputs = [
     null,
     [],
     {},
-    { patientId: 'PAT001', symptoms: [] },
-    { patientId: 'PAT001', symptoms: [{ description: ' ', severity: 4 }] },
-    { patientId: 'PAT001', symptoms: [{ description: 'Pain', severity: 0 }] },
-    { patientId: 'PAT001', symptoms: [{ description: 'Pain', severity: 11 }] },
-    { patientId: 'PAT001', symptoms: [{ description: 'Pain' }] },
-    { patientId: 'PAT001', symptoms: [{ description: 'Pain', severity: '8' }] },
-    {
-      patientId: 'PAT001',
-      symptoms: [{ description: 'Pain', severity: 8 }],
-      medicines: [{}],
-    },
-    {
-      patientId: 'PAT001',
-      symptoms: [{ description: 'Pain', severity: 8 }],
-      timestamp: '2026-01-01T00:00:00.000Z',
-    },
+    { symptoms: [] },
+    { symptoms: [{ description: ' ', severity: 4 }] },
+    { symptoms: [{ description: 'Pain', severity: 0 }] },
+    { symptoms: [{ description: 'Pain', severity: 11 }] },
+    { symptoms: [{ description: 'Pain' }] },
+    { symptoms: [{ description: 'Pain', severity: '8' }] },
   ];
 
   for (const input of invalidInputs) {
