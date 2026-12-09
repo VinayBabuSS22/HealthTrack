@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Patient = require('../models/Patient');
 const HttpError = require('../utils/HttpError');
 const { generateCsrfToken } = require('../middleware/auth');
+const getSessionCookieOptions = require('../utils/sessionCookieOptions');
 const {
   allocatePatientId,
   initializePatientIdCounter,
@@ -138,9 +139,7 @@ async function getSessionProfile(req, res) {
 
 function getCookieOptions() {
   return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    ...getSessionCookieOptions(),
     path: '/',
   };
 }

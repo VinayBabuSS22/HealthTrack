@@ -14,23 +14,53 @@ const authRoutes = require('./routes/authRoutes');
 const patientRoutes = require('./routes/patientRoutes');
 const symptomRoutes = require('./routes/symptomRoutes');
 const HttpError = require('./utils/HttpError');
+const getSessionCookieOptions = require('./utils/sessionCookieOptions');
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
+const isProduction = process.env.NODE_ENV === 'production';
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const sessionLifetimeMs = 8 * 60 * 60 * 1000;
 const sessionSecret = process.env.SESSION_SECRET;
 let apiConfigured = false;
 
-if (process.env.NODE_ENV === 'production' && (!sessionSecret || sessionSecret.length < 32)) {
-  throw new Error('SESSION_SECRET must contain at least 32 characters in production.');
+if (isProduction) {
+  if (!sessionSecret || sessionSecret.length < 32) {
+    throw new Error('SESSION_SECRET must contain at least 32 characters in production.');
+  }
+
+  if (!process.env.CLIENT_ORIGIN) {
+    throw new Error('CLIENT_ORIGIN must be set to the frontend HTTPS origin in production.');
+  }
+
+  let parsedClientOrigin;
+  try {
+    parsedClientOrigin = new URL(clientOrigin);
+  } catch {
+    throw new Error('CLIENT_ORIGIN must be a valid frontend HTTPS origin in production.');
+  }
+
+  if (
+    parsedClientOrigin.protocol !== 'https:' ||
+    parsedClientOrigin.origin !== clientOrigin ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(parsedClientOrigin.hostname)
+  ) {
+    throw new Error('CLIENT_ORIGIN must be the exact public frontend HTTPS origin in production.');
+  }
 }
 
 app.use(helmet());
 app.use(cors({ origin: clientOrigin, credentials: true }));
 app.use(morgan(':method :status :response-time ms'));
 app.use(express.json({ limit: '16kb' }));
-if (process.env.NODE_ENV === 'production') {
+app.get('/health', (req, res) => {
+  const databaseConnected = mongoose.connection.readyState === 1;
+  return res
+    .status(databaseConnected ? 200 : 503)
+    .json({ status: databaseConnected ? 'ok' : 'unavailable' });
+});
+
+if (isProduction) {
   app.set('trust proxy', 1);
 }
 
@@ -52,9 +82,7 @@ function configureApi() {
       saveUninitialized: false,
       rolling: true,
       cookie: {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        ...getSessionCookieOptions(),
         maxAge: sessionLifetimeMs,
       },
     }),
