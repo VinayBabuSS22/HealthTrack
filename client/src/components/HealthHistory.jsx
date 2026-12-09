@@ -1,5 +1,6 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardList, LoaderCircle, RefreshCw } from 'lucide-react'
+import { ClipboardList, Filter, LoaderCircle, RefreshCw } from 'lucide-react'
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -20,48 +21,83 @@ function formatTimestamp(timestamp) {
   return `${dateFormatter.format(date)}, ${timeFormatter.format(date)} IST`
 }
 
+function getSymptomLabel(description, patientName) {
+  let label = String(description || '').trim()
+
+  if (patientName?.trim()) {
+    const escapedName = patientName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    label = label.replace(new RegExp(`^${escapedName}\\s*[-–—:]\\s*`, 'i'), '')
+  }
+
+  label = label.replace(/^TEST(?:\s+SEED)?\s*-\s*/i, '').trim()
+  return label || description
+}
+
 function HealthHistory({
   title = 'Your Symptom History',
   description = 'All recorded symptoms, oldest first.',
+  patientName,
   records,
   status,
   error,
   onRetry,
   showViewAll = false,
+  showKicker = true,
+  showColumnHeaders = true,
+  sortOrder = 'asc',
+  showFilter = false,
 }) {
-  const orderedSymptoms = [...records]
-    .sort((first, second) => {
-      const timeDifference =
-        new Date(first.timestamp).getTime() - new Date(second.timestamp).getTime()
-      return timeDifference || String(first._id).localeCompare(String(second._id))
-    })
-    .flatMap((record) =>
-      (record.symptoms || []).map((symptom, index) => ({
-        key: `${record._id}-${index}`,
-        timestamp: record.timestamp,
-        description: symptom.description,
-        severity: symptom.severity,
-      })),
-    )
-
+  const sortDirection = sortOrder === 'desc' ? -1 : 1
+  const allSymptoms = useMemo(
+    () =>
+      [...records]
+        .sort((first, second) => {
+          const timeDifference =
+            new Date(first.timestamp).getTime() - new Date(second.timestamp).getTime()
+          return (
+            sortDirection *
+            (timeDifference || String(first._id).localeCompare(String(second._id)))
+          )
+        })
+        .flatMap((record) =>
+          (record.symptoms || []).map((symptom, index) => ({
+            key: `${record._id}-${index}`,
+            timestamp: record.timestamp,
+            description: getSymptomLabel(symptom.description, patientName),
+            severity: symptom.severity,
+          })),
+        ),
+    [patientName, records, sortDirection],
+  )
   return (
     <section className="history-section" aria-labelledby="history-heading">
       <header className="history-section-header">
-        <div>
-          <p className="section-kicker">YOUR JOURNAL</p>
-          <h2 id="history-heading">{title}</h2>
+        <div className="history-header-copy">
+          {showKicker && <p className="section-kicker">YOUR JOURNAL</p>}
+          <div className="history-title-row">
+            <h2 id="history-heading">{title}</h2>
+          </div>
           <p className="history-description">{description}</p>
         </div>
-        {status === 'ready' && (
+        {(showFilter || (status === 'ready' && showViewAll)) && (
           <div className="history-header-actions">
-            <span className="history-count">
-              {orderedSymptoms.length}{' '}
-              {orderedSymptoms.length === 1 ? 'symptom' : 'symptoms'}
-            </span>
+            {showFilter && (
+              <div className="history-filter">
+                <span
+                  className="history-filter-trigger active"
+                  aria-hidden="true"
+                  title="Filter"
+                >
+                  <Filter size={17} aria-hidden="true" />
+                </span>
+              </div>
+            )}
             {showViewAll && (
-              <Link className="text-button view-history-link" to="/history">
-                View Full History <span aria-hidden="true">→</span>
-              </Link>
+              status === 'ready' && (
+                <Link className="text-button view-history-link" to="/history">
+                  View Full History <span aria-hidden="true">→</span>
+                </Link>
+              )
             )}
           </div>
         )}
@@ -89,7 +125,7 @@ function HealthHistory({
         </div>
       )}
 
-      {status === 'ready' && orderedSymptoms.length === 0 && (
+      {status === 'ready' && allSymptoms.length === 0 && (
         <div className="history-empty">
           <span className="history-empty-icon">
             <ClipboardList size={22} aria-hidden="true" />
@@ -99,18 +135,20 @@ function HealthHistory({
         </div>
       )}
 
-      {status === 'ready' && orderedSymptoms.length > 0 && (
+      {status === 'ready' && allSymptoms.length > 0 && (
         <div className="history-table-scroll">
           <table className="history-table">
-            <thead>
-              <tr>
-                <th scope="col">Date &amp; Time</th>
-                <th scope="col">Symptom</th>
-                <th scope="col">Severity</th>
-              </tr>
-            </thead>
+            {showColumnHeaders && (
+              <thead>
+                <tr>
+                  <th scope="col">Date &amp; Time</th>
+                  <th scope="col">Symptom</th>
+                  <th scope="col">Severity</th>
+                </tr>
+              </thead>
+            )}
             <tbody>
-              {orderedSymptoms.map((symptom) => (
+              {allSymptoms.map((symptom) => (
                 <tr key={symptom.key}>
                   <td>{formatTimestamp(symptom.timestamp)}</td>
                   <td>{symptom.description}</td>

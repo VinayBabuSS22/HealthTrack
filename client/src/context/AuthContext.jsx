@@ -13,12 +13,10 @@ import {
   signInAccount,
   signOutAccount,
 } from '../services/authApi.js'
+import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 
 function getBootstrapError(error) {
-  return (
-    error.response?.data?.error?.message ||
-    'Could not connect to HealthTrack. Check that the API server is running.'
-  )
+  return getApiErrorMessage(error, 'Could not load your HealthTrack session.')
 }
 
 export function AuthProvider({ children }) {

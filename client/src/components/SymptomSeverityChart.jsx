@@ -7,7 +7,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { Download, LoaderCircle, RefreshCw, TrendingUp } from 'lucide-react'
+import { Download, LoaderCircle, RefreshCw } from 'lucide-react'
 
 const tickFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -61,13 +61,22 @@ function SymptomSeverityChart({
     <section className="analytics-card" aria-labelledby="analytics-heading">
       <header className="analytics-header">
         <div>
-          <p className="section-kicker">30-DAY ANALYTICS</p>
           <h2 id="analytics-heading">Your Health Analytics</h2>
           <p className="analytics-subtitle">Average symptom severity over the last 30 days.</p>
         </div>
-        <span className="analytics-icon" aria-hidden="true">
-          <TrendingUp size={19} />
-        </span>
+        <button
+          className="button button-secondary analytics-report-button"
+          type="button"
+          onClick={onDownloadReport}
+          disabled={reportStatus === 'downloading'}
+        >
+          {reportStatus === 'downloading' ? (
+            <LoaderCircle size={15} className="spin" aria-hidden="true" />
+          ) : (
+            <Download size={15} aria-hidden="true" />
+          )}
+          {reportStatus === 'downloading' ? 'Preparing Report…' : 'Download Report'}
+        </button>
       </header>
 
       {status === 'loading' && (
@@ -123,7 +132,8 @@ function SymptomSeverityChart({
                 />
                 <YAxis
                   domain={[1, 10]}
-                  ticks={[1, 3, 5, 7, 10]}
+                  ticks={Array.from({ length: 10 }, (_, index) => index + 1)}
+                  interval={0}
                   tick={{ fill: '#829398', fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
@@ -146,33 +156,13 @@ function SymptomSeverityChart({
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="analytics-footnote">
-            Based on all symptoms recorded on each date. Dates without entries are omitted.
-          </p>
         </>
       )}
-      <div className="analytics-report-action">
-        {reportError && (
-          <p className="report-download-error" role="alert">
-            {reportError}
-          </p>
-        )}
-        <button
-          className="text-button"
-          type="button"
-          onClick={onDownloadReport}
-          disabled={reportStatus === 'downloading'}
-        >
-          {reportStatus === 'downloading' ? (
-            <LoaderCircle size={15} className="spin" aria-hidden="true" />
-          ) : (
-            <Download size={15} aria-hidden="true" />
-          )}
-          {reportStatus === 'downloading'
-            ? 'Preparing PDF report…'
-            : 'Download PDF Report'}
-        </button>
-      </div>
+      {reportError && (
+        <p className="report-download-error" role="alert">
+          {reportError}
+        </p>
+      )}
     </section>
   )
 }

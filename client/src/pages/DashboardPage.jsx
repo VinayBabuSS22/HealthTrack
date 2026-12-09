@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, ClipboardPlus } from 'lucide-react'
+import { NotebookPen } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import HealthHistory from '../components/HealthHistory.jsx'
+import ScrollNavigationButtons from '../components/ScrollNavigationButtons.jsx'
 import SymptomSeverityChart from '../components/SymptomSeverityChart.jsx'
 import { useAuth } from '../hooks/useAuth.js'
+import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 import {
   getPatientAnalytics,
   getPatientHistory,
@@ -38,15 +40,6 @@ function getRecentRecords(records, now = new Date()) {
   })
 }
 
-function getRequestErrorMessage(error, fallback) {
-  return (
-    error.response?.data?.error?.message ||
-    (error.response
-      ? fallback
-      : 'Could not connect to HealthTrack. Check that the API server is running.')
-  )
-}
-
 function getGreeting(date = new Date()) {
   const hour = date.getHours()
   if (hour < 12) return 'Good morning'
@@ -75,7 +68,7 @@ function DashboardPage() {
       setHistoryRecords(records)
       setHistoryStatus('ready')
     } catch (error) {
-      setHistoryError(getRequestErrorMessage(error, 'Health history could not be loaded.'))
+      setHistoryError(getApiErrorMessage(error, 'Health history could not be loaded.'))
       setHistoryStatus('error')
     }
   }, [patient.patientId])
@@ -89,7 +82,7 @@ function DashboardPage() {
       setAnalyticsStatus('ready')
     } catch (error) {
       setAnalyticsError(
-        getRequestErrorMessage(error, 'Symptom severity trends could not be loaded.'),
+        getApiErrorMessage(error, 'Symptom severity trends could not be loaded.'),
       )
       setAnalyticsStatus('error')
     }
@@ -129,11 +122,7 @@ function DashboardPage() {
       window.setTimeout(() => URL.revokeObjectURL(reportUrl), 1000)
       setReportStatus('idle')
     } catch (error) {
-      setReportError(
-        error.response
-          ? 'The PDF report could not be generated. Please try again.'
-          : 'Could not connect to HealthTrack. Check that the API server is running.',
-      )
+      setReportError(getApiErrorMessage(error, 'The PDF report could not be generated.'))
       setReportStatus('error')
     }
   }
@@ -149,10 +138,6 @@ function DashboardPage() {
       )}
       <section className="welcome-section" aria-labelledby="welcome-heading">
         <div className="welcome-copy">
-          <p className="eyebrow">
-            <Activity size={15} aria-hidden="true" />
-            PERSONAL HEALTH JOURNAL
-          </p>
           <h1 id="welcome-heading">
             {getGreeting()}, {firstName}.
           </h1>
@@ -165,7 +150,7 @@ function DashboardPage() {
           type="button"
           onClick={() => navigate('/record-symptom')}
         >
-          <ClipboardPlus size={16} aria-hidden="true" />
+          <NotebookPen size={16} aria-hidden="true" />
           Record Symptom
         </button>
       </section>
@@ -182,13 +167,18 @@ function DashboardPage() {
 
       <HealthHistory
         title="Recent Symptom Activity"
-        description="Symptom records from the last 30 days, oldest first."
+        description="Symptom records from the last 30 days"
+        patientName={patient?.name}
         records={recentRecords}
         status={historyStatus}
         error={historyError}
         onRetry={refreshHistory}
         showViewAll
+        showKicker={false}
+        showColumnHeaders={false}
+        sortOrder="desc"
       />
+      <ScrollNavigationButtons />
 
       <footer className="dashboard-footer">
         <span>HealthTrack</span>

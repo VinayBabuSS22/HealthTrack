@@ -1,9 +1,29 @@
 import { useState } from 'react'
-import { Eye, EyeOff, HeartPulse, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
+import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function getPasswordError(password) {
+  if (password.length < 8 || password.length > 128) {
+    return 'Password must be between 8 and 128 characters.'
+  }
+  if (!/[A-Z]/.test(password)) {
+    return 'Password must include an uppercase letter.'
+  }
+  if (!/[a-z]/.test(password)) {
+    return 'Password must include a lowercase letter.'
+  }
+  if (!/[0-9]/.test(password)) {
+    return 'Password must include a number.'
+  }
+  if (!/[^A-Za-z0-9\s]/.test(password)) {
+    return 'Password must include a symbol.'
+  }
+  return ''
+}
 
 function SignUpPage() {
   const { register } = useAuth()
@@ -28,8 +48,9 @@ function SignUpPage() {
       setError('Enter a valid email address.')
       return
     }
-    if (password.length < 8 || password.length > 128) {
-      setError('Password must be between 8 and 128 characters.')
+    const passwordError = getPasswordError(password)
+    if (passwordError) {
+      setError(passwordError)
       return
     }
     if (password !== confirmPassword) {
@@ -47,12 +68,7 @@ function SignUpPage() {
       })
       navigate('/dashboard', { replace: true })
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.error?.message ||
-          (requestError.response
-            ? 'Your account could not be created. Please try again.'
-            : 'Could not connect to HealthTrack. Check your connection and try again.'),
-      )
+      setError(getApiErrorMessage(requestError, 'Your account could not be created.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -62,10 +78,7 @@ function SignUpPage() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="signup-heading">
         <Link className="auth-brand" to="/signup" aria-label="HealthTrack sign up">
-          <span className="brand-mark">
-            <HeartPulse size={21} strokeWidth={2.2} aria-hidden="true" />
-          </span>
-          <span>HealthTrack</span>
+          HealthTrack
         </Link>
         <div className="auth-heading">
           <p className="section-kicker">YOUR HEALTH JOURNAL</p>
@@ -127,7 +140,8 @@ function SignUpPage() {
               </button>
             </div>
             <span className="auth-field-hint" id="password-requirements">
-              Use 8–128 characters.
+              Use 8–128 characters, including an uppercase letter, a lowercase
+              letter, a number, and a symbol.
             </span>
           </div>
           <div className="auth-field">
@@ -160,9 +174,6 @@ function SignUpPage() {
           Already have an account? <Link to="/signin">Sign in</Link>
         </p>
       </section>
-      <p className="auth-disclaimer">
-        HealthTrack records information you provide. It does not diagnose conditions or recommend treatment.
-      </p>
     </main>
   )
 }

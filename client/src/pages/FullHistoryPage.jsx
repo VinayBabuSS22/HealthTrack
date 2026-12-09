@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import HealthHistory from '../components/HealthHistory.jsx'
+import ScrollNavigationButtons from '../components/ScrollNavigationButtons.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { getPatientHistory } from '../services/healthTrackApi.js'
+import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 
 function FullHistoryPage() {
   const { patient } = useAuth()
@@ -16,12 +18,7 @@ function FullHistoryPage() {
       setRecords(await getPatientHistory(patient.patientId))
       setStatus('ready')
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.error?.message ||
-          (requestError.response
-            ? 'Symptom history could not be loaded.'
-            : 'Could not connect to HealthTrack. Check that the API server is running.'),
-      )
+      setError(getApiErrorMessage(requestError, 'Symptom history could not be loaded.'))
       setStatus('error')
     }
   }, [patient.patientId])
@@ -41,12 +38,16 @@ function FullHistoryPage() {
     <div className="dashboard">
       <HealthHistory
         title="Your Symptom History"
-        description="All symptom records for your account, oldest first."
+        description="All symptom records for your account"
+        patientName={patient?.name}
         records={records}
         status={status}
         error={error}
         onRetry={loadHistory}
+        showKicker={false}
+        showFilter
       />
+      <ScrollNavigationButtons />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react'
+import { NotebookPen } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import HealthLogForm from '../components/HealthLogForm.jsx'
 import { useAuth } from '../hooks/useAuth.js'
@@ -19,20 +19,22 @@ function RecordSymptomPage() {
   return (
     <div className="dashboard record-page">
       <section className="form-card" aria-labelledby="record-symptom-heading">
-        <div className="card-heading">
-          <div>
-            <p className="section-kicker">HEALTH JOURNAL</p>
-            <h1 id="record-symptom-heading">Record Symptom</h1>
-            <p className="card-description">
-              Describe how you feel and select a severity from 1 to 10.
-            </p>
+        <div className="card-heading record-card-heading">
+          <div className="record-heading-copy">
+            <NotebookPen className="record-heading-icon" size={22} aria-hidden="true" />
+            <div>
+              <h1 id="record-symptom-heading">Record Symptom</h1>
+              <p className="card-description">
+                Describe how you feel and select a severity from 1 to 10.
+              </p>
+            </div>
           </div>
-          <span className="heading-icon">
-            <Activity size={21} aria-hidden="true" />
-          </span>
+          <div className="record-heading-patient" aria-label="Recording for">
+            <strong>{patient.name}</strong>
+            <span>{patient.patientId}</span>
+          </div>
         </div>
         <HealthLogForm
-          patient={patient}
           onSubmit={handleSubmit}
           onCancel={() => navigate('/dashboard')}
         />

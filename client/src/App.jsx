@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
-  ClipboardPlus,
-  HeartPulse,
   History,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
   Menu,
+  NotebookPen,
   Settings,
   UserRound,
-  X,
 } from 'lucide-react'
 import {
   Link,
@@ -23,17 +21,17 @@ import {
 import { useAuth } from './hooks/useAuth.js'
 import FullHistoryPage from './pages/FullHistoryPage.jsx'
 import RecordSymptomPage from './pages/RecordSymptomPage.jsx'
-import SettingsPage from './pages/SettingsPage.jsx'
 import SignInPage from './pages/SignInPage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import { getApiErrorMessage } from './services/getApiErrorMessage.js'
 import './App.css'
 
 const navigationItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/record-symptom', label: 'Record Symptom', icon: ClipboardPlus },
+  { to: '/record-symptom', label: 'Record Symptom', icon: NotebookPen },
   { to: '/history', label: 'Full History', icon: History },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { label: 'Settings', icon: Settings },
 ]
 
 function AuthenticatedLayout() {
@@ -48,9 +46,14 @@ function AuthenticatedLayout() {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setSidebarOpen(false)
     }
+    const closeOnScroll = () => setSidebarOpen(false)
 
     window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
+    window.addEventListener('scroll', closeOnScroll, { passive: true })
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('scroll', closeOnScroll)
+    }
   }, [sidebarOpen])
 
   const handleSignOut = async () => {
@@ -59,11 +62,7 @@ function AuthenticatedLayout() {
       await signOut()
       navigate('/signin', { replace: true })
     } catch (error) {
-      setLogoutError(
-        error.response
-          ? 'You could not be signed out. Please try again.'
-          : 'Could not connect to HealthTrack to end your session.',
-      )
+      setLogoutError(getApiErrorMessage(error, 'You could not be signed out. Please try again.'))
     }
   }
 
@@ -71,29 +70,31 @@ function AuthenticatedLayout() {
     <div className="app-shell">
       <header className="topbar">
         <button
-          className="menu-toggle"
+          className={`menu-toggle${sidebarOpen ? ' is-open' : ''}`}
           type="button"
           aria-label={sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={sidebarOpen}
           aria-controls="app-navigation"
           onClick={() => setSidebarOpen((open) => !open)}
         >
-          {sidebarOpen ? <X size={21} /> : <Menu size={21} />}
+          <Menu size={16} strokeWidth={2} aria-hidden="true" />
         </button>
         <Link className="brand" to="/dashboard" aria-label="HealthTrack dashboard">
-          <span className="brand-mark">
-            <HeartPulse size={21} strokeWidth={2.2} aria-hidden="true" />
-          </span>
           <span>HealthTrack</span>
         </Link>
-        <div className="header-patient" aria-label="Signed in user">
-          <span className="header-avatar">
+        <div className="header-profile">
+          <button
+            className="header-profile-trigger"
+            type="button"
+            aria-label="Account profile"
+            title="Account profile"
+          >
             <UserRound size={18} aria-hidden="true" />
-          </span>
-          <span className="header-patient-copy">
+          </button>
+          <div className="header-profile-details" role="tooltip">
             <strong>{patient?.name}</strong>
             <span>{patient?.patientId}</span>
-          </span>
+          </div>
         </div>
       </header>
 
@@ -112,21 +113,33 @@ function AuthenticatedLayout() {
         aria-hidden={!sidebarOpen}
       >
         <nav className="navigation-links">
-          {navigationItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end
-              className={({ isActive }) =>
-                `navigation-link${isActive ? ' active' : ''}`
-              }
-              onClick={() => setSidebarOpen(false)}
-              tabIndex={sidebarOpen ? 0 : -1}
-            >
-              <Icon size={18} aria-hidden="true" />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {navigationItems.map(({ to, label, icon: Icon }) =>
+            to ? (
+              <NavLink
+                key={to}
+                to={to}
+                end
+                className={({ isActive }) =>
+                  `navigation-link${isActive ? ' active' : ''}`
+                }
+                onClick={() => setSidebarOpen(false)}
+                tabIndex={sidebarOpen ? 0 : -1}
+              >
+                <Icon size={18} aria-hidden="true" />
+                <span>{label}</span>
+              </NavLink>
+            ) : (
+              <button
+                key={label}
+                className="navigation-link"
+                type="button"
+                tabIndex={sidebarOpen ? 0 : -1}
+              >
+                <Icon size={18} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ),
+          )}
         </nav>
         <div className="navigation-footer">
           <button
@@ -209,7 +222,6 @@ function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/record-symptom" element={<RecordSymptomPage />} />
         <Route path="/history" element={<FullHistoryPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route
         path="*"

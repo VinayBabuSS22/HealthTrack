@@ -1,10 +1,13 @@
-const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Patient = require('../models/Patient');
 const HttpError = require('../utils/HttpError');
 const { generateCsrfToken } = require('../middleware/auth');
+const {
+  allocatePatientId,
+  initializePatientIdCounter,
+} = require('../services/patientIdService');
 
 const PASSWORD_ROUNDS = 12;
 const INVALID_CREDENTIALS = 'Email or password is incorrect.';
@@ -43,6 +46,7 @@ function regenerateSession(req, userId) {
 async function register(req, res) {
   const { name, email, password } = req.validatedAuthInput;
   const passwordHash = await bcrypt.hash(password, PASSWORD_ROUNDS);
+  await initializePatientIdCounter();
   const dbSession = await mongoose.startSession();
   let user;
   let patient;
@@ -58,10 +62,11 @@ async function register(req, res) {
         [{ name, email, passwordHash }],
         { session: dbSession },
       );
+      const patientId = await allocatePatientId(dbSession);
       [patient] = await Patient.create(
         [
           {
-            patientId: `PAT-${randomUUID().toUpperCase()}`,
+            patientId,
             name,
             ownerUserId: user._id,
           },
@@ -70,7 +75,7 @@ async function register(req, res) {
       );
     });
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === 11000 && error.keyPattern?.email) {
       throw new HttpError(409, 'An account with this email already exists.');
     }
     throw error;

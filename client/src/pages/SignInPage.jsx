@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Eye, EyeOff, HeartPulse, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
+import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 
 function SignInPage() {
   const { signIn } = useAuth()
@@ -26,12 +27,7 @@ function SignInPage() {
       await signIn({ email: email.trim(), password })
       navigate('/dashboard', { replace: true })
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.error?.message ||
-          (requestError.response
-            ? 'Sign in failed. Please try again.'
-            : 'Could not connect to HealthTrack. Check your connection and try again.'),
-      )
+      setError(getApiErrorMessage(requestError, 'Sign in failed. Please try again.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -41,15 +37,10 @@ function SignInPage() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="signin-heading">
         <Link className="auth-brand" to="/signin" aria-label="HealthTrack sign in">
-          <span className="brand-mark">
-            <HeartPulse size={21} strokeWidth={2.2} aria-hidden="true" />
-          </span>
-          <span>HealthTrack</span>
+          HealthTrack
         </Link>
         <div className="auth-heading">
-          <p className="section-kicker">WELCOME BACK</p>
           <h1 id="signin-heading">Sign in to your account</h1>
-          <p>Your private health journal is ready when you are.</p>
         </div>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -109,9 +100,6 @@ function SignInPage() {
           New to HealthTrack? <Link to="/signup">Create an account</Link>
         </p>
       </section>
-      <p className="auth-disclaimer">
-        HealthTrack records information you provide. It does not diagnose conditions or recommend treatment.
-      </p>
     </main>
   )
 }

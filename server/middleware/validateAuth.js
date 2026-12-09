@@ -45,9 +45,16 @@ function validateRegistration(body) {
   if (
     typeof input.password !== 'string' ||
     input.password.length < 8 ||
-    input.password.length > 128
+    input.password.length > 128 ||
+    !/[A-Z]/.test(input.password) ||
+    !/[a-z]/.test(input.password) ||
+    !/[0-9]/.test(input.password) ||
+    !/[^A-Za-z0-9\s]/.test(input.password)
   ) {
-    throw new HttpError(400, 'Password must be between 8 and 128 characters.');
+    throw new HttpError(
+      400,
+      'Password must be 8-128 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.',
+    )
   }
 
   if (

@@ -21,8 +21,8 @@ test('normalizes valid registration fields', () => {
   });
 });
 
-test('accepts an eight-character password without character-class requirements', () => {
-  const password = '12345678';
+test('accepts an eight-character password that meets all complexity requirements', () => {
+  const password = 'Aa1!5678'
   assert.equal(
     validateRegistration({
       ...validRegistration,
@@ -38,6 +38,11 @@ test('rejects invalid registration details and short, long, or mismatched passwo
     { ...validRegistration, email: 'invalid' },
     { ...validRegistration, name: ' ' },
     { ...validRegistration, password: '1234567', confirmPassword: '1234567' },
+    { ...validRegistration, password: '12345678', confirmPassword: '12345678' },
+    { ...validRegistration, password: 'strongpass123!', confirmPassword: 'strongpass123!' },
+    { ...validRegistration, password: 'STRONGPASS123!', confirmPassword: 'STRONGPASS123!' },
+    { ...validRegistration, password: 'StrongPass!!!!', confirmPassword: 'StrongPass!!!!' },
+    { ...validRegistration, password: 'StrongPass1234', confirmPassword: 'StrongPass1234' },
     {
       ...validRegistration,
       password: 'a'.repeat(129),

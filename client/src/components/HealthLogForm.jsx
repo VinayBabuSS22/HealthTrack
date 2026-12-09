@@ -1,21 +1,23 @@
 import { useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
+import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 
-function getSubmissionError(error) {
-  if (error.response?.data?.error?.message) {
-    return error.response.data.error.message
-  }
+const severityColors = [
+  '#a5d98b',
+  '#9ccc70',
+  '#b3c65e',
+  '#c9bd4e',
+  '#dbaf43',
+  '#e3a243',
+  '#e89442',
+  '#e47b45',
+  '#d96149',
+  '#c64e4e',
+]
 
-  if (error.response) {
-    return 'Your health update could not be saved. Please review it and try again.'
-  }
-
-  return 'Could not connect to HealthTrack. Your entries are still here; check your connection and try again.'
-}
-
-function HealthLogForm({ patient, onSubmit, onCancel }) {
+function HealthLogForm({ onSubmit, onCancel }) {
   const nextSymptomId = useRef(2)
-  const [symptoms, setSymptoms] = useState([{ id: 1, description: '', severity: '' }])
+  const [symptoms, setSymptoms] = useState([{ id: 1, description: '', severity: '1' }])
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState({ type: '', message: '' })
   const [isSaving, setIsSaving] = useState(false)
@@ -37,7 +39,7 @@ function HealthLogForm({ patient, onSubmit, onCancel }) {
   const addSymptom = () => {
     setSymptoms((current) => [
       ...current,
-      { id: nextSymptomId.current++, description: '', severity: '' },
+      { id: nextSymptomId.current++, description: '', severity: '1' },
     ])
     setStatus({ type: '', message: '' })
   }
@@ -51,6 +53,9 @@ function HealthLogForm({ patient, onSubmit, onCancel }) {
       return next
     })
   }
+
+  const getSeverityColor = (severity) =>
+    severityColors[Number(severity) - 1] || '#829398'
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -83,12 +88,18 @@ function HealthLogForm({ patient, onSubmit, onCancel }) {
         })),
       })
 
-      setSymptoms([{ id: 1, description: '', severity: '' }])
+      setSymptoms([{ id: 1, description: '', severity: '1' }])
       nextSymptomId.current = 2
       setErrors({})
       setStatus({ type: 'success', message: 'Your health update was saved.' })
     } catch (error) {
-      setStatus({ type: 'error', message: getSubmissionError(error) })
+      setStatus({
+        type: 'error',
+        message: getApiErrorMessage(
+          error,
+          'Your health update could not be saved. Please review it and try again.',
+        ),
+      })
     } finally {
       setIsSaving(false)
     }
@@ -96,12 +107,6 @@ function HealthLogForm({ patient, onSubmit, onCancel }) {
 
   return (
     <form className="health-log-form" onSubmit={handleSubmit} noValidate>
-      <section className="form-patient-context" aria-label="Patient details">
-        <span className="context-label">Recording for</span>
-        <span className="context-name">{patient.name}</span>
-        <span className="context-id">{patient.patientId}</span>
-      </section>
-
       <fieldset className="form-fieldset" disabled={isSaving}>
         <legend className="sr-only">Health update details</legend>
         <div className="form-section-heading">
@@ -116,66 +121,116 @@ function HealthLogForm({ patient, onSubmit, onCancel }) {
           {symptoms.map((symptom, index) => {
             const descriptionError = errors[`symptom-${symptom.id}-description`]
             const severityError = errors[`symptom-${symptom.id}-severity`]
+            const severityValue = Number(symptom.severity) || 1
+            const severityColor = getSeverityColor(severityValue)
 
             return (
-              <div className="entry-row symptom-row" key={symptom.id}>
-                <div className="field-group">
-                  <label htmlFor={`symptom-description-${symptom.id}`}>
-                    Symptom {index + 1}
-                  </label>
-                  <input
-                    id={`symptom-description-${symptom.id}`}
-                    type="text"
-                    maxLength={120}
-                    autoComplete="off"
-                    placeholder="e.g. Headache"
-                    value={symptom.description}
-                    onChange={(event) =>
-                      updateSymptom(symptom.id, 'description', event.target.value)
-                    }
-                    aria-invalid={Boolean(descriptionError)}
-                    aria-describedby={
-                      descriptionError ? `symptom-description-error-${symptom.id}` : undefined
-                    }
-                  />
-                  {descriptionError && (
-                    <span
-                      className="field-error"
-                      id={`symptom-description-error-${symptom.id}`}
-                    >
-                      {descriptionError}
-                    </span>
-                  )}
-                </div>
+              <div
+                className={`entry-row symptom-row${index > 0 ? ' has-remove' : ''}`}
+                key={symptom.id}
+              >
+                <div className="symptom-fields">
+                  <div className="field-group">
+                    <label htmlFor={`symptom-description-${symptom.id}`}>
+                      Symptom {index + 1}
+                    </label>
+                    <input
+                      id={`symptom-description-${symptom.id}`}
+                      type="text"
+                      maxLength={120}
+                      autoComplete="off"
+                      placeholder="e.g. Headache"
+                      value={symptom.description}
+                      onChange={(event) =>
+                        updateSymptom(symptom.id, 'description', event.target.value)
+                      }
+                      aria-invalid={Boolean(descriptionError)}
+                      aria-describedby={
+                        descriptionError
+                          ? `symptom-description-error-${symptom.id}`
+                          : undefined
+                      }
+                    />
+                    {descriptionError && (
+                      <span
+                        className="field-error"
+                        id={`symptom-description-error-${symptom.id}`}
+                      >
+                        {descriptionError}
+                      </span>
+                    )}
+                  </div>
 
-                <div className="field-group severity-field">
-                  <label htmlFor={`symptom-severity-${symptom.id}`}>Severity</label>
-                  <select
-                    id={`symptom-severity-${symptom.id}`}
-                    value={symptom.severity}
-                    onChange={(event) =>
-                      updateSymptom(symptom.id, 'severity', event.target.value)
-                    }
-                    aria-invalid={Boolean(severityError)}
-                    aria-describedby={
-                      severityError ? `symptom-severity-error-${symptom.id}` : undefined
-                    }
-                  >
-                    <option value="">Select</option>
-                    {Array.from({ length: 10 }, (_, value) => value + 1).map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                  {severityError && (
-                    <span
-                      className="field-error"
-                      id={`symptom-severity-error-${symptom.id}`}
+                  <div className="field-group severity-field">
+                    <label
+                      className="field-label"
+                      id={`symptom-severity-label-${symptom.id}`}
+                      htmlFor={`symptom-severity-${symptom.id}`}
                     >
-                      {severityError}
-                    </span>
-                  )}
+                      Severity
+                    </label>
+                    <div
+                      className={`severity-slider${severityError ? ' invalid' : ''}`}
+                      style={{
+                        '--severity-color': severityColor,
+                        '--severity-progress': `${((severityValue - 1) / 9) * 100}%`,
+                        '--severity-fill': severityColor,
+                      }}
+                    >
+                      <div className="severity-slider-track" aria-hidden="true">
+                        {Array.from({ length: 10 }, (_, value) => value + 1).map((value) => (
+                          <span
+                            className={`severity-slider-stop${value <= severityValue ? ' active' : ''}`}
+                            key={value}
+                            style={{
+                              left: `${((value - 1) / 9) * 100}%`,
+                              '--stop-color':
+                                value <= severityValue ? severityColor : getSeverityColor(value),
+                            }}
+                          >
+                            <span className="severity-slider-dot" />
+                            <span className="severity-slider-number">{value}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <input
+                        className="severity-slider-input"
+                        id={`symptom-severity-${symptom.id}`}
+                        type="range"
+                        name={`symptom-severity-${symptom.id}`}
+                        min="1"
+                        max="10"
+                        step="1"
+                        value={severityValue}
+                        onChange={(event) =>
+                          updateSymptom(symptom.id, 'severity', event.target.value)
+                        }
+                        aria-labelledby={`symptom-severity-label-${symptom.id}`}
+                        aria-valuetext={`${severityValue} out of 10`}
+                        aria-invalid={Boolean(severityError)}
+                        aria-describedby={[
+                          `symptom-severity-help-${symptom.id}`,
+                          severityError ? `symptom-severity-error-${symptom.id}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      />
+                    </div>
+                    <p
+                      className="severity-instructions"
+                      id={`symptom-severity-help-${symptom.id}`}
+                    >
+                      Severity is a personal rating from 1 (mild) to 10 (severe).
+                    </p>
+                    {severityError && (
+                      <span
+                        className="field-error"
+                        id={`symptom-severity-error-${symptom.id}`}
+                      >
+                        {severityError}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {index > 0 && (
@@ -207,7 +262,6 @@ function HealthLogForm({ patient, onSubmit, onCancel }) {
       )}
 
       <div className="form-actions">
-        <p>Severity is a personal rating from 1 (mild) to 10 (severe).</p>
         <div className="form-action-buttons">
           {onCancel && (
             <button
