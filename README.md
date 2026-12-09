@@ -33,9 +33,74 @@ No application screenshots are included yet: the available shared dashboard sess
 
 ## Architecture and security
 
-The React application calls the Express API through Axios with credentialed requests. The backend stores sessions in MongoDB. Its HTTP-only `healthtrack.sid` cookie uses `SameSite=Lax` in development and `SameSite=None; Secure` in production to support the separate Vercel and Render origins. State-changing requests require a session-bound CSRF token. CORS and CSRF origin checks use the configured frontend origin.
+```mermaid
+flowchart LR
+  Browser[React + Vite browser app]
+  API[Express REST API]
+  Mongo[(MongoDB Atlas)]
+  PDF[PDFKit report service]
 
-Authenticated API requests resolve the patient's identity from the session; a client-supplied patient ID cannot select another account's records. Password hashes are excluded from ordinary reads and API responses. The application does not implement clinician accounts or real-world identity verification. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system and data flows.
+  Browser -->|Axios, credentials, CSRF header| API
+  API -->|Mongoose queries and transactions| Mongo
+  API --> PDF
+  PDF -->|PDF response| Browser
+```
+
+In production the frontend and API are deployed separately. The browser sends
+requests to `VITE_API_URL`; the API allows only the configured `CLIENT_URL`
+and enables credentialed CORS.
+
+The Vite entry point renders the React application, router, and authentication
+context. Pages use the API modules in `client/src/services/`. The shared Axios
+instance includes credentials and handles expired authentication. Symptom
+forms obtain a CSRF token before state-changing requests. Dashboard history and
+analytics are fetched for the authenticated patient; the history page applies
+its date filter and sorts records oldest first.
+
+`server/server.js` loads configuration, applies Helmet, CORS, request logging,
+and JSON body limits, connects to MongoDB, and configures sessions and API
+routes. Routes delegate to controllers and middleware for authentication,
+CSRF, ownership checks, validation, and error responses. PDF layout and
+rendering are handled by `server/services/reportService.js`.
+
+Passwords are hashed with bcrypt. Sign-in regenerates the session; sessions
+are stored in MongoDB. The HTTP-only `healthtrack.sid` cookie uses
+`SameSite=Lax` in development and `SameSite=None; Secure` in production.
+State-changing requests require a session-bound token in `X-CSRF-Token`, and
+the server rejects requests whose `Origin` differs from `CLIENT_URL`.
+Production startup requires a 32-character session secret and an exact public
+HTTPS `CLIENT_URL`.
+
+Registration creates the user and a separate patient profile in a MongoDB
+transaction. For authenticated requests, middleware resolves the user and
+patient profile from the session. Read routes that contain a patient ID
+require it to match the session-owned patient; symptom creation derives the
+patient ID on the server and does not accept a client-supplied ID. Password
+hashes are excluded from ordinary reads and API responses.
+
+`POST /api/symptoms` accepts one or more symptom entries. Validation rejects
+unknown fields, blank descriptions, descriptions over 120 characters, and
+severity values that are not integers from 1 through 10. The controller adds
+the authenticated patient's ID and Mongoose supplies the timestamp. History
+queries filter by patient and sort ascending by timestamp, then ID.
+
+Analytics filters records to the requested calendar range, unwinds symptom
+entries, and groups individual severity values by Asia/Kolkata date. It returns
+each date's average and count in date order. The range includes today and the
+preceding `days - 1` local calendar dates, excludes future timestamps, and
+defaults to 30 days.
+
+The PDF report applies the same patient ownership and calendar-range checks,
+queries records newest first, excludes legacy `medicines` data, and passes the
+records and patient profile to PDFKit. It includes patient details, symptom
+descriptions and severity, a daily-average chart, page numbers, and a
+non-diagnosis disclaimer. The result is streamed as an attachment with
+`Cache-Control: no-store`.
+
+The default Render and Vercel domains are cross-site, so some browsers or
+privacy settings may block production session cookies. Custom frontend and API
+hostnames under the same registrable domain are preferable for more reliable
+sessions.
 
 ## Repository layout
 
@@ -47,8 +112,6 @@ HealthTrack/
 ├── server/                 # Express API, models, middleware, tests
 │   └── .env.example
 ├── docs/
-│   ├── API.md
-│   ├── ARCHITECTURE.md
 │   └── screenshots/
 ├── render.yaml
 └── README.md
@@ -66,7 +129,133 @@ Descriptions are trimmed and limited to 120 characters. Registration uses a Mong
 
 ## API
 
-API methods, authentication requirements, request and response shapes, status codes, and query parameters are documented in [docs/API.md](docs/API.md). JSON responses use `{ "success": true, "data": ... }` on success and `{ "success": false, "error": { "message": ... } }` for errors.
+### Base URL and request conventions
+
+Local development uses `http://localhost:5000/api`; the production API origin
+is assigned by the hosting platform. Success responses use
+`{"success":true,"data":...}` and JSON errors use
+`{"success":false,"error":{"message":"..."}}`.
+
+Browser requests must include credentials. Requests that change state also
+require the session-bound token in `X-CSRF-Token`. The server permits only its
+configured `CLIENT_URL`. Authentication endpoints are limited to 10 attempts
+per 15-minute window. Protected routes return `401` when the request has no
+valid authenticated session unless otherwise noted.
+
+### Health check
+
+`GET /health` is the public Render readiness endpoint outside the `/api`
+prefix. It returns `200 {"status":"ok"}` when MongoDB is connected, or
+`503 {"status":"unavailable"}` otherwise. It does not expose database details.
+
+### Authentication
+
+- **`GET /api/auth/csrf`** — No authentication required. Initializes a session
+  if needed and returns `data.csrfToken`. This token is not a bearer
+  credential; the session cookie must also accompany the request.
+- **`POST /api/auth/register`** — Requires `X-CSRF-Token`. Accepts `name`,
+  `email`, `password`, and `confirmPassword`. Passwords must be 8–128
+  characters and contain uppercase, lowercase, numeric, and symbol
+  characters. Names are 2–80 characters; unknown fields are rejected.
+  Returns `201` with the public user, patient profile, new CSRF token, and
+  session cookie. Errors: `400` invalid input, `403` invalid/missing CSRF,
+  `409` email already registered, `429` rate limit.
+- **`POST /api/auth/login`** — Requires `X-CSRF-Token`; accepts `email` and
+  `password`. Returns `200` with public user, patient profile, rotated CSRF
+  token, and regenerated session. Errors: `400` malformed input, `401`
+  invalid credentials, `403` invalid/missing CSRF, `429` rate limit.
+  Credential failures use a generic message.
+- **`GET /api/auth/me`** — Requires authentication. Returns `200` with
+  `data.user` (`userId`, `name`, `email`) and `data.patient`
+  (`patientId`, `name`).
+- **`POST /api/auth/logout`** — Requires authentication and `X-CSRF-Token`.
+  Returns `204` after invalidating the session and clearing the cookie.
+  Errors: `401` unauthenticated, `403` invalid/missing CSRF.
+
+Example registration request:
+
+```json
+{
+  "name": "Aarav Sharma",
+  "email": "aarav@example.test",
+  "password": "StrongPass123!",
+  "confirmPassword": "StrongPass123!"
+}
+```
+
+Example login request:
+
+```json
+{ "email": "aarav@example.test", "password": "StrongPass123!" }
+```
+
+### Patient profile
+
+`GET /api/patients/current` requires authentication and returns the
+session-owned patient profile in `data`.
+
+### Symptoms
+
+- **`POST /api/symptoms`** — Requires authentication and `X-CSRF-Token`.
+  Accepts a `symptoms` array of one or more
+  `{ "description": "...", "severity": 1 }` entries. Descriptions must be
+  nonempty and at most 120 characters; severity must be an integer from 1
+  through 10. Unexpected fields are rejected. Patient ID and timestamp are
+  server-controlled and must not be sent. Returns `201` with the saved health
+  log, authenticated patient ID, and server-generated timestamp. Errors:
+  `400` invalid input, `401` unauthenticated, `403` invalid/missing CSRF.
+- **`GET /api/patients/:patientId/symptoms`** — Requires authentication and
+  the path ID must match the session-owned patient. Returns `200` with the
+  patient's health logs, sorted oldest first; empty history is `[]`. Errors:
+  `401` unauthenticated, `404` patient ID is not owned by the session.
+
+Example symptom submission:
+
+```json
+{
+  "symptoms": [
+    { "description": "Headache", "severity": 8 },
+    { "description": "Fever", "severity": 6 }
+  ]
+}
+```
+
+### Analytics
+
+`GET /api/patients/:patientId/analytics?days=30` requires authentication and
+patient ownership. `days` defaults to 30 and must be an integer from 1 to 365.
+The `200` response is an array ordered by local date, with items shaped like
+`{ "date": "2026-12-01", "averageSeverity": 6.5, "symptomCount": 2 }`.
+Dates without records are omitted; averages include each symptom entry on the
+date. The date range uses Asia/Kolkata calendar days and excludes future
+timestamps. Example response:
+
+```json
+{
+  "success": true,
+  "data": [
+    { "date": "2026-12-01", "averageSeverity": 6.5, "symptomCount": 2 }
+  ]
+}
+```
+
+Errors: `400` invalid `days`, `401` unauthenticated, `404` patient not owned.
+
+### PDF report
+
+`GET /api/patients/:patientId/report?days=30` requires authentication and
+patient ownership and uses the same optional `days` range as analytics. It
+streams an `application/pdf` attachment with a `Content-Disposition` filename
+and `Cache-Control: no-store`. Errors: `400` invalid `days`, `401`
+unauthenticated, `404` patient not owned.
+
+### Common errors
+
+Invalid JSON returns `400`; a JSON body larger than 16 KB returns `413`.
+Unknown API paths return `404`. Unexpected server failures return `500` with
+a generic message. Production logs omit exception details; development logs
+include diagnostic details. Validation and cast errors return a generic
+production message rather than exposing internal values.
 
 ## Environment and local setup
 
@@ -122,7 +311,12 @@ npm run lint
 npm run build
 ```
 
-Backend tests cover request validation, auth/CSRF/ownership middleware, date ranges, synthetic seed data, report content, health status, and pagination. Frontend tests cover history filtering and ordering. These unit tests do not replace database-backed integration or production browser tests.
+Backend tests cover request validation, auth/CSRF/ownership middleware, date
+ranges, synthetic seed data, report content and pagination, health status,
+production configuration, session cookie options, and error handling.
+Frontend tests cover history filtering and ordering. These unit tests do not
+replace database-backed integration or production browser tests. A disposable
+MongoDB database and deployed service URLs are required for those checks.
 
 Production Vite builds require `VITE_API_URL` to be a public HTTPS API URL ending in `/api`; the build rejects missing or localhost values so a deployment cannot silently target a developer's machine.
 
@@ -153,9 +347,28 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the step-by-step deployment procedure.
 - Each account has a separate patient profile. Session ownership, not a supplied symptom `patientId`, determines data access.
 - Authentication uses server-side sessions and CSRF protection rather than JWTs.
 - Analytics average individual symptom severities by Asia/Kolkata date; dates without records are omitted.
+- Symptom entries are embedded in a submission document. A compound patient/timestamp index supports history and date-range queries.
+- Registration uses a MongoDB transaction, so the database must support transactions; MongoDB Atlas replica sets do.
 - HealthTrack is a demonstration, not production healthcare infrastructure. It provides no diagnosis, treatment recommendations, prescriptions, clinician accounts, or identity verification.
 - No MongoDB-backed end-to-end suite or verified application screenshots are included yet. Use synthetic data for manual testing and evidence.
 
 ## AI Usage
 
-GitHub Copilot, using Copilot SDK in VS Code, assisted with planning and architecture discussions, code changes, debugging, refactoring, UI/UX work, test development, and documentation. No separate ChatGPT coding tool was used for this repository. Implementation decisions remain the developer's responsibility. Local unit tests, lint, and builds were run; database-backed registration and production deployment were not independently verified. HealthTrack itself has no AI diagnosis or medical recommendation feature.
+**Tool used for this README update:** GitHub Copilot (Copilot SDK in VS Code).
+It was used to review the existing README and the API and architecture
+documents, consolidate their content here, and improve the setup, decisions,
+and disclosure sections. The API and architecture descriptions were checked
+against those existing project documents and the package scripts; no
+application code was changed as part of this documentation update.
+
+The repository does not establish which AI tools, if any, were used for
+earlier application implementation. This README therefore does not attribute
+past code or tests to an AI tool or claim that a particular AI-generated
+change was independently verified. Project work described by the project
+author includes simple backend tasks, key UI component generation and
+alignment, and other important implementation work. This is author-reported
+contribution context, not a task-by-task attribution inferred or randomly
+assigned from the repository. Implementation decisions and final verification
+remain the developer's responsibility.
+
+The project itself does not provide AI diagnosis or medical recommendations.
