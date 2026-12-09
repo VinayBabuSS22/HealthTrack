@@ -352,23 +352,53 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the step-by-step deployment procedure.
 - HealthTrack is a demonstration, not production healthcare infrastructure. It provides no diagnosis, treatment recommendations, prescriptions, clinician accounts, or identity verification.
 - No MongoDB-backed end-to-end suite or verified application screenshots are included yet. Use synthetic data for manual testing and evidence.
 
-## AI Usage
+## AI Usage & Developer Contributions
 
-**Tool used for this README update:** GitHub Copilot (Copilot SDK in VS Code).
-It was used to review the existing README and the API and architecture
-documents, consolidate their content here, and improve the setup, decisions,
-and disclosure sections. The API and architecture descriptions were checked
-against those existing project documents and the package scripts; no
-application code was changed as part of this documentation update.
+**AI Tools Used:** GitHub Copilot, OpenAI ChatGPT (GPT-6)
 
-The repository does not establish which AI tools, if any, were used for
-earlier application implementation. This README therefore does not attribute
-past code or tests to an AI tool or claim that a particular AI-generated
-change was independently verified. Project work described by the project
-author includes simple backend tasks, key UI component generation and
-alignment, and other important implementation work. This is author-reported
-contribution context, not a task-by-task attribution inferred or randomly
-assigned from the repository. Implementation decisions and final verification
-remain the developer's responsibility.
+AI tools were used as development assistants throughout the HealthTrack
+project for architecture planning, implementation guidance, code suggestions,
+debugging, testing assistance, and technical documentation.
 
-The project itself does not provide AI diagnosis or medical recommendations.
+**Areas Where AI Assistance Was Used:**
+
+- **Architecture & Planning:** Assistance with backend and frontend
+  architecture, application structure, API design, and implementation planning.
+- **Backend Development:** Code suggestions, REST API implementation guidance,
+  validation, database integration, error handling, and debugging.
+- **Frontend Development:** Assistance with React components, UI layout,
+  styling, form validation, dashboard components, and Recharts-based symptom
+  trend visualizations.
+- **Testing & Debugging:** Assistance in identifying bugs, troubleshooting
+  integration issues, suggesting test cases, and improving application
+  reliability.
+- **Documentation:** Assistance with README preparation, setup instructions,
+  API documentation, architecture explanations, and deployment configuration.
+
+**Developer Contributions & Responsibility:**
+
+The project author actively worked on backend implementation, important UI
+components and their alignment, application integration, debugging,
+configuration, and other implementation tasks. AI-generated suggestions were
+reviewed, adapted, and integrated as appropriate rather than being treated as
+automatically correct. The developer retained responsibility for implementation
+decisions, understanding the application, validating functionality, and final
+project delivery. This disclosure describes the overall use of AI assistance
+and does not imply that every individual change was AI-generated.
+
+**Testing & Verification:**
+
+The project author reports testing the application through backend and
+frontend automated tests, production builds, database persistence checks, API
+validation, and end-to-end browser workflows. AI tools assisted with parts of
+the development and testing process; the reported verification results
+represent checks performed on the application.
+
+**Documentation Update:** GitHub Copilot was also used through its integration
+in VS Code to review existing project documentation, consolidate the API and
+architecture descriptions, and improve the README. No application code was
+changed as part of that documentation-only update.
+
+**Medical Disclaimer:** HealthTrack is a symptom-tracking and monitoring
+application. It does not provide AI-based diagnosis, medical recommendations,
+or treatment advice.
