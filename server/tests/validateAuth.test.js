@@ -9,44 +9,47 @@ const {
 const validRegistration = {
   name: 'Aarav Sharma',
   email: '  Aarav@example.com ',
-  password: 'StrongPass123!',
-  confirmPassword: 'StrongPass123!',
+  password: 'Aa1!5678',
+  confirmPassword: 'Aa1!5678',
 };
 
 test('normalizes valid registration fields', () => {
   assert.deepEqual(validateRegistration(validRegistration), {
     name: 'Aarav Sharma',
     email: 'aarav@example.com',
-    password: 'StrongPass123!',
+    password: 'Aa1!5678',
   });
 });
 
-test('accepts an eight-character password that meets all complexity requirements', () => {
-  const password = 'Aa1!5678'
-  assert.equal(
-    validateRegistration({
-      ...validRegistration,
+test('accepts passwords at the 8- and 128-character limits with all complexity requirements', () => {
+  const passwords = ['Aa1!5678', `Aa1!${'x'.repeat(124)}`];
+
+  for (const password of passwords) {
+    assert.equal(
+      validateRegistration({
+        ...validRegistration,
+        password,
+        confirmPassword: password,
+      }).password,
       password,
-      confirmPassword: password,
-    }).password,
-    password,
-  );
+    );
+  }
 });
 
-test('rejects invalid registration details and short, long, or mismatched passwords', () => {
+test('rejects invalid registration details and passwords that violate length or complexity requirements', () => {
   for (const input of [
     { ...validRegistration, email: 'invalid' },
     { ...validRegistration, name: ' ' },
-    { ...validRegistration, password: '1234567', confirmPassword: '1234567' },
+    { ...validRegistration, password: 'Aa1!567', confirmPassword: 'Aa1!567' },
     { ...validRegistration, password: '12345678', confirmPassword: '12345678' },
-    { ...validRegistration, password: 'strongpass123!', confirmPassword: 'strongpass123!' },
-    { ...validRegistration, password: 'STRONGPASS123!', confirmPassword: 'STRONGPASS123!' },
-    { ...validRegistration, password: 'StrongPass!!!!', confirmPassword: 'StrongPass!!!!' },
-    { ...validRegistration, password: 'StrongPass1234', confirmPassword: 'StrongPass1234' },
+    { ...validRegistration, password: 'aa1!5678', confirmPassword: 'aa1!5678' },
+    { ...validRegistration, password: 'AA1!5678', confirmPassword: 'AA1!5678' },
+    { ...validRegistration, password: 'Aab!bcde', confirmPassword: 'Aab!bcde' },
+    { ...validRegistration, password: 'Aa125678', confirmPassword: 'Aa125678' },
     {
       ...validRegistration,
-      password: 'a'.repeat(129),
-      confirmPassword: 'a'.repeat(129),
+      password: `Aa1!${'x'.repeat(125)}`,
+      confirmPassword: `Aa1!${'x'.repeat(125)}`,
     },
     { ...validRegistration, confirmPassword: 'DifferentPass123!' },
     { ...validRegistration, extra: true },

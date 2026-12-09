@@ -75,15 +75,13 @@ function SignUpPage() {
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page auth-page-signup">
       <section className="auth-card" aria-labelledby="signup-heading">
         <Link className="auth-brand" to="/signup" aria-label="HealthTrack sign up">
           HealthTrack
         </Link>
         <div className="auth-heading">
-          <p className="section-kicker">YOUR HEALTH JOURNAL</p>
           <h1 id="signup-heading">Create your account</h1>
-          <p>Your account gets its own private patient profile.</p>
         </div>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -140,8 +138,8 @@ function SignUpPage() {
               </button>
             </div>
             <span className="auth-field-hint" id="password-requirements">
-              Use 8–128 characters, including an uppercase letter, a lowercase
-              letter, a number, and a symbol.
+              8 to 128 characters, including uppercase and lowercase letters,
+              a number, and a symbol.
             </span>
           </div>
           <div className="auth-field">
@@ -150,6 +148,8 @@ function SignUpPage() {
               id="signup-confirm-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               required

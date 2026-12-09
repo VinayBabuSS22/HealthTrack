@@ -3,16 +3,16 @@ import { Plus, Trash2 } from 'lucide-react'
 import { getApiErrorMessage } from '../services/getApiErrorMessage.js'
 
 const severityColors = [
-  '#a5d98b',
-  '#9ccc70',
-  '#b3c65e',
-  '#c9bd4e',
-  '#dbaf43',
-  '#e3a243',
-  '#e89442',
-  '#e47b45',
-  '#d96149',
-  '#c64e4e',
+  'var(--ht-severity-1)',
+  'var(--ht-severity-2)',
+  'var(--ht-severity-3)',
+  'var(--ht-severity-4)',
+  'var(--ht-severity-5)',
+  'var(--ht-severity-6)',
+  'var(--ht-severity-7)',
+  'var(--ht-severity-8)',
+  'var(--ht-severity-9)',
+  'var(--ht-severity-10)',
 ]
 
 function HealthLogForm({ onSubmit, onCancel }) {
@@ -55,7 +55,7 @@ function HealthLogForm({ onSubmit, onCancel }) {
   }
 
   const getSeverityColor = (severity) =>
-    severityColors[Number(severity) - 1] || '#829398'
+    severityColors[Number(severity) - 1] || 'var(--ht-muted)'
 
   const handleSubmit = async (event) => {
     event.preventDefault()

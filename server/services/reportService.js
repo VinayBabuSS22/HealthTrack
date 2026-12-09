@@ -4,42 +4,82 @@ const { TIME_ZONE } = require('../utils/calendarDateRange');
 
 const DISCLAIMER =
   'This report summarizes information entered by the patient. It is not a medical diagnosis or prescription.';
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
+const SEVERITY_COLORS = [
+  '#A7F3D0',
+  '#86EFAC',
+  '#4ADE80',
+  '#22C55E',
+  '#84CC16',
+  '#FACC15',
+  '#FDBA74',
+  '#FB923C',
+  '#F97316',
+  '#EA580C',
+];
 
 function formatDateKey(dateKey, format) {
   const localDate = fromZonedTime(`${dateKey}T12:00:00`, TIME_ZONE);
   return formatInTimeZone(localDate, TIME_ZONE, format);
 }
 
-function groupRecordsByDate(records) {
+function getDailySeverityAverages(records) {
+  const totalsByDate = new Map();
+
+  for (const record of records) {
+    const timestamp = new Date(record.timestamp);
+    if (Number.isNaN(timestamp.getTime())) continue;
+
+    const date = formatInTimeZone(timestamp, TIME_ZONE, 'yyyy-MM-dd');
+    const dailyTotal = totalsByDate.get(date) || { total: 0, count: 0 };
+
+    for (const symptom of record.symptoms || []) {
+      const severity = Number(symptom.severity);
+      if (!Number.isFinite(severity) || severity < 1 || severity > 10) continue;
+
+      dailyTotal.total += severity;
+      dailyTotal.count += 1;
+    }
+
+    if (dailyTotal.count > 0) totalsByDate.set(date, dailyTotal);
+  }
+
+  return [...totalsByDate.entries()]
+    .map(([date, { total, count }]) => ({
+      date,
+      averageSeverity: Math.round((total / count) * 100) / 100,
+    }))
+    .sort((first, second) => first.date.localeCompare(second.date));
+}
+
+function getReportRows(records) {
   const sortedRecords = [...records].sort((first, second) => {
+    const firstTime = new Date(first.timestamp).getTime();
+    const secondTime = new Date(second.timestamp).getTime();
     const timeDifference =
-      new Date(second.timestamp).getTime() - new Date(first.timestamp).getTime();
+      (Number.isFinite(secondTime) ? secondTime : 0) -
+      (Number.isFinite(firstTime) ? firstTime : 0);
 
     return timeDifference || String(second._id).localeCompare(String(first._id));
   });
-  const groups = new Map();
 
-  for (const record of sortedRecords) {
-    const dateKey = formatInTimeZone(
-      new Date(record.timestamp),
-      TIME_ZONE,
-      'yyyy-MM-dd',
-    );
-    const group = groups.get(dateKey) || [];
-    group.push(record);
-    groups.set(dateKey, group);
-  }
+  return sortedRecords.flatMap((record) => {
+    const timestamp = new Date(record.timestamp);
+    if (Number.isNaN(timestamp.getTime())) return [];
 
-  return [...groups.entries()].map(([dateKey, dateRecords]) => ({
-    dateKey,
-    records: dateRecords,
-  }));
+    return (record.symptoms || []).map((symptom) => ({
+      timestamp,
+      description: String(symptom.description || '').trim(),
+      severity: symptom.severity,
+    }));
+  });
 }
 
-function ensurePageSpace(document, height) {
+function ensurePageSpace(document, height, onPageBreak) {
   const bottomLimit = document.page.height - document.page.margins.bottom;
   if (document.y + height > bottomLimit) {
     document.addPage();
+    onPageBreak();
   }
 }
 
@@ -88,7 +128,7 @@ function drawReportHeader(document, patient, range) {
     .lineWidth(0.7)
     .strokeColor('#dce7e9')
     .stroke();
-  document.y = 145;
+  document.y = document.page.margins.top;
 }
 
 function drawContinuationHeader(document, patient) {
@@ -119,6 +159,7 @@ function drawContinuationHeader(document, patient) {
     .lineWidth(0.7)
     .strokeColor('#dce7e9')
     .stroke();
+  document.y = document.page.margins.top;
 }
 
 function drawFooter(document, pageNumber, pageCount) {
@@ -146,21 +187,254 @@ function drawFooter(document, pageNumber, pageCount) {
     .fillColor('#718287')
     .text(`Page ${pageNumber} of ${pageCount}`, right - 70, footerY, {
       width: 70,
+      height: 12,
       align: 'right',
       lineBreak: false,
     });
 }
 
-function drawSymptom(document, symptom, contentX, contentWidth) {
-  ensurePageSpace(document, 22);
+function drawSeverityChart(document, records, range) {
+  const averages = getDailySeverityAverages(records);
+  if (averages.length === 0) return false;
+
+  const left = document.page.margins.left;
+  const right = document.page.width - document.page.margins.right;
+  const width = right - left;
+  const top = document.y + 6;
+  const cardHeight = 145;
+  const plotLeft = left + 42;
+  const plotRight = right - 13;
+  const plotTop = top + 32;
+  const plotBottom = top + 112;
+  const plotHeight = plotBottom - plotTop;
+  const startTime = Date.parse(`${range.startDate}T00:00:00.000Z`);
+  const endTime = Date.parse(`${range.endDate}T00:00:00.000Z`);
+  const dateSpan = endTime - startTime;
+
+  document
+    .roundedRect(left, top, width, cardHeight, 6)
+    .fillAndStroke('#fbfcf8', '#e8eee8');
+  document
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .fillColor('#1f2937')
+    .text('Daily average severity', left + 12, top + 9, {
+      lineBreak: false,
+    });
+  document
+    .font('Helvetica')
+    .fontSize(7)
+    .fillColor('#66736b')
+    .text('Only dates with symptom records are plotted.', left + 12, top + 21, {
+      lineBreak: false,
+    });
+
+  for (let severity = 1; severity <= 10; severity += 1) {
+    const y =
+      plotBottom - ((severity - 1) / 9) * plotHeight;
+    document
+      .font('Helvetica')
+      .fontSize(7)
+      .fillColor('#66736b')
+      .text(String(severity), left + 10, y - 3, {
+        width: 22,
+        align: 'right',
+        lineBreak: false,
+      });
+    document
+      .moveTo(plotLeft, y)
+      .lineTo(plotRight, y)
+      .lineWidth(severity === 1 || severity === 10 ? 0.65 : 0.35)
+      .strokeColor('#dfe8df')
+      .stroke();
+  }
+
+  const pointX = (date) => {
+    const dateTime = Date.parse(`${date}T00:00:00.000Z`);
+    const position =
+      dateSpan > 0 ? (dateTime - startTime) / dateSpan : 0.5;
+    return plotLeft + Math.max(0, Math.min(1, position)) * (plotRight - plotLeft);
+  };
+  const pointY = (severity) =>
+    plotBottom - ((severity - 1) / 9) * plotHeight;
+
+  averages.forEach((point, index) => {
+    if (index === 0) {
+      document.moveTo(pointX(point.date), pointY(point.averageSeverity));
+    } else {
+      document.lineTo(pointX(point.date), pointY(point.averageSeverity));
+    }
+  });
+  document.lineWidth(1.8).strokeColor('#22c55e').stroke();
+
+  for (const point of averages) {
+    document
+      .circle(pointX(point.date), pointY(point.averageSeverity), 2.5)
+      .fillAndStroke('#22c55e', '#ffffff');
+  }
+
+  const middleTime = new Date((startTime + endTime) / 2)
+    .toISOString()
+    .slice(0, 10);
+  const dateTicks = [...new Set([range.startDate, middleTime, range.endDate])];
+  dateTicks.forEach((date, index) => {
+    const labelWidth = 45;
+    const align =
+      index === 0 ? 'left' : index === dateTicks.length - 1 ? 'right' : 'center';
+    const x =
+      index === 0
+        ? plotLeft
+        : index === dateTicks.length - 1
+          ? plotRight - labelWidth
+          : pointX(date) - labelWidth / 2;
+    document
+      .font('Helvetica')
+      .fontSize(7)
+      .fillColor('#66736b')
+      .text(formatDateKey(date, 'd MMM'), x, plotBottom + 8, {
+        width: labelWidth,
+        align,
+        lineBreak: false,
+      });
+  });
+
+  document.y = top + cardHeight + 12;
+  return true;
+}
+
+function getTableColumns(document) {
+  const left = document.page.margins.left;
+  const right = document.page.width - document.page.margins.right;
+  const width = right - left;
+  const dateWidth = 112;
+  const severityWidth = 64;
+
+  return {
+    left,
+    right,
+    width,
+    dateWidth,
+    symptomWidth: width - dateWidth - severityWidth,
+    severityWidth,
+  };
+}
+
+function drawTableSectionHeading(document, columns) {
+  document
+    .font('Helvetica-Bold')
+    .fontSize(10)
+    .fillColor('#1f2937')
+    .text('Symptom records', columns.left, document.y, { lineBreak: false });
+  document.y += 17;
+}
+
+function drawTableHeader(document, columns) {
+  const top = document.y;
+  const height = 23;
+  const symptomX = columns.left + columns.dateWidth;
+  const severityX = symptomX + columns.symptomWidth;
+
+  document
+    .rect(columns.left, top, columns.width, height)
+    .fillAndStroke('#e8f8ee', '#e8eee8');
+  document
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor('#15803d')
+    .text('DATE & TIME', columns.left + 8, top + 7, {
+      width: columns.dateWidth - 16,
+      lineBreak: false,
+    })
+    .text('SYMPTOM', symptomX + 8, top + 7, {
+      width: columns.symptomWidth - 16,
+      lineBreak: false,
+    })
+    .text('SEVERITY', severityX + 3, top + 7, {
+      width: columns.severityWidth - 6,
+      align: 'center',
+      lineBreak: false,
+    });
+  document.y = top + height;
+}
+
+function getReportRowHeight(document, row, columns) {
+  document.font('Helvetica').fontSize(9);
+  const textHeight = document.heightOfString(row.description, {
+    width: columns.symptomWidth - 16,
+    lineGap: 1,
+  });
+  return Math.max(24, Math.ceil(textHeight) + 8);
+}
+
+function drawReportRow(document, row, columns, rowIndex) {
+  const top = document.y;
+  const height = getReportRowHeight(document, row, columns);
+  const symptomX = columns.left + columns.dateWidth;
+  const severityX = symptomX + columns.symptomWidth;
+  const dateText = formatInTimeZone(row.timestamp, TIME_ZONE, 'd MMM, h:mm a');
+  const dateWidth = columns.dateWidth - 16;
+  const dateHeight = document.heightOfString(dateText, {
+    width: dateWidth,
+    font: 'Helvetica',
+    fontSize: 8,
+  });
+  const badgeWidth = 46;
+  const badgeHeight = 16;
+  const badgeX = severityX + (columns.severityWidth - badgeWidth) / 2;
+  const badgeY = top + (height - badgeHeight) / 2;
+  const severityColor =
+    SEVERITY_COLORS[Number(row.severity) - 1] || '#22C55E';
+
+  document
+    .rect(columns.left, top, columns.width, height)
+    .fill(rowIndex % 2 === 0 ? '#ffffff' : '#fbfcf8');
+  document
+    .moveTo(columns.left, top + height)
+    .lineTo(columns.right, top + height)
+    .lineWidth(0.45)
+    .strokeColor('#e8eee8')
+    .stroke();
+  document
+    .moveTo(symptomX, top)
+    .lineTo(symptomX, top + height)
+    .moveTo(severityX, top)
+    .lineTo(severityX, top + height)
+    .lineWidth(0.45)
+    .strokeColor('#e8eee8')
+    .stroke();
+  document
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor('#66736b')
+    .text(dateText, columns.left + 8, top + (height - dateHeight) / 2, {
+      width: dateWidth,
+      lineBreak: false,
+    });
   document
     .font('Helvetica')
     .fontSize(9)
-    .fillColor('#334d54')
-    .text(`- ${symptom.description} (Severity ${symptom.severity}/10)`, contentX, document.y, {
-      width: contentWidth,
-      lineGap: 2,
+    .fillColor('#1f2937')
+    .text(row.description, symptomX + 8, top + 4, {
+      width: columns.symptomWidth - 16,
+      lineGap: 1,
     });
+  document
+    .roundedRect(badgeX, badgeY, badgeWidth, badgeHeight, 5)
+    .fillAndStroke('#e8f8ee', '#e8eee8');
+  document
+    .circle(badgeX + 8, badgeY + badgeHeight / 2, 2.4)
+    .fillAndStroke(severityColor, severityColor);
+  document
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .fillColor('#1f2937')
+    .text(`${row.severity}/10`, badgeX + 14, badgeY + 4, {
+      width: badgeWidth - 16,
+      lineBreak: false,
+    });
+
+  document.y = top + height;
+  return height;
 }
 
 function createHealthReportDocument({ patient, records, range }) {
@@ -172,74 +446,48 @@ function createHealthReportDocument({ patient, records, range }) {
   });
 
   drawReportHeader(document, patient, range);
-  const contentX = document.page.margins.left + 12;
-  const contentWidth =
-    document.page.width - document.page.margins.right - contentX;
-  const dateGroups = groupRecordsByDate(records);
+  const columns = getTableColumns(document);
+  const rows = getReportRows(records);
+  const hasChart = drawSeverityChart(document, records, range);
 
-  if (dateGroups.length === 0) {
+  if (rows.length === 0) {
     document
       .font('Helvetica')
       .fontSize(10)
       .fillColor('#73858a')
       .text('No symptom records were found for this reporting period.', {
-        width: contentWidth,
+        width: columns.width,
       });
-  }
+  } else {
+    if (hasChart) drawTableSectionHeading(document, columns);
+    drawTableHeader(document, columns);
 
-  for (const group of dateGroups) {
-    ensurePageSpace(document, 43);
-    document
-      .font('Helvetica-Bold')
-      .fontSize(13)
-      .fillColor('#1f4d56')
-      .text(formatDateKey(group.dateKey, 'EEEE, d MMMM yyyy'), {
-        width: contentWidth,
-      });
-    document.moveDown(0.4);
+    const drawContinuationPage = () => {
+      drawContinuationHeader(document, patient);
+      drawTableHeader(document, columns);
+    };
 
-    for (const record of group.records) {
-      ensurePageSpace(document, 60);
-      const time = formatInTimeZone(
-        new Date(record.timestamp),
-        TIME_ZONE,
-        'h:mm a',
-      );
-      document
-        .font('Helvetica-Bold')
-        .fontSize(9)
-        .fillColor('#46777a')
-        .text(`Submission at ${time} IST`, contentX, document.y, {
-          width: contentWidth,
-        });
-      document.moveDown(0.3);
-
-      document
-        .font('Helvetica-Bold')
-        .fontSize(9)
-        .fillColor('#526d73')
-        .text('Symptoms', contentX, document.y, { width: contentWidth });
-      document.moveDown(0.2);
-      for (const symptom of record.symptoms) {
-        drawSymptom(document, symptom, contentX + 8, contentWidth - 8);
-      }
-
-      document.moveDown(0.8);
-    }
-
-    document.moveDown(0.35);
+    rows.forEach((row, index) => {
+      const rowHeight = getReportRowHeight(document, row, columns);
+      ensurePageSpace(document, rowHeight, drawContinuationPage);
+      drawReportRow(document, row, columns, index);
+    });
   }
 
   const pages = document.bufferedPageRange();
-  for (let pageIndex = pages.start; pageIndex < pages.start + pages.count; pageIndex += 1) {
+  for (
+    let pageIndex = pages.start;
+    pageIndex < pages.start + pages.count;
+    pageIndex += 1
+  ) {
     document.switchToPage(pageIndex);
-    if (pageIndex > pages.start) {
-      drawContinuationHeader(document, patient);
-    }
     drawFooter(document, pageIndex - pages.start + 1, pages.count);
   }
 
   return document;
 }
 
-module.exports = { createHealthReportDocument };
+module.exports = {
+  createHealthReportDocument,
+  getDailySeverityAverages,
+};

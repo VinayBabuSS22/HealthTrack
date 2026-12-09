@@ -40,7 +40,7 @@ HealthTrack/
 │       ├── components/       # Health history, log form, analytics chart
 │       ├── context/          # Authenticated session state
 │       ├── hooks/            # Shared React hooks
-│       ├── pages/            # Sign-in and sign-up
+│       ├── pages/            # Sign-in, sign-up, dashboard, symptom form, history
 │       ├── services/         # Axios client and API methods
 │       ├── App.jsx
 │       ├── App.css
@@ -146,7 +146,7 @@ Stores a unique `patientId`, patient `name`, optional unique `ownerUserId`, and 
 
 ### DailyHealthLog
 
-Each document represents one symptom submission and stores a `patientId`, backend-generated `timestamp`, one or more `{ description, severity }` symptom entries, `createdAt`, and an optional internal `source`. Severity is limited to 1–10. A compound `{ patientId, timestamp }` index supports patient-specific date queries. Multiple submissions on one calendar date are allowed.
+Each document represents one symptom submission and stores a `patientId`, backend-generated `timestamp`, one or more `{ description, severity }` symptom entries, `createdAt`, and an optional internal `source`. Descriptions are trimmed and limited to 120 characters; severity must be an integer from 1–10. A compound `{ patientId, timestamp }` index supports patient-specific date queries. Multiple submissions on one calendar date are allowed.
 
 New records contain no medicine data. Older database documents are not migrated or deleted; any legacy `medicines` property is excluded from API history and PDF queries.
 
@@ -177,7 +177,7 @@ Before registration, login, or logout, request the CSRF token and preserve the r
 GET /api/auth/csrf
 ```
 
-Include the returned token as `X-CSRF-Token` on state-changing requests. Registration accepts `name`, `email`, `password`, and `confirmPassword`; login accepts `email` and `password`. Passwords must be 8–128 characters; no character-class requirements are imposed. Authentication failures use a generic invalid-credentials message.
+Include the returned token as `X-CSRF-Token` on state-changing requests. Registration accepts `name`, `email`, `password`, and `confirmPassword`; login accepts `email` and `password`. Registration passwords must be 8–128 characters and include an uppercase letter, a lowercase letter, a number, and a symbol. Authentication failures use a generic invalid-credentials message.
 
 ### Create a health log
 
@@ -196,7 +196,7 @@ X-CSRF-Token: <session-bound-token>
 }
 ```
 
-The authenticated patient is inferred from the session. Do not send a `patientId` or timestamp. Each submission must contain one or more symptoms; the server generates its timestamp. Successful creation returns HTTP 201 and the saved record.
+The authenticated patient is inferred from the session. Do not send a `patientId` or timestamp. Each submission must contain one or more symptoms with nonempty descriptions of at most 120 characters and integer severity values from 1 to 10; the server generates its timestamp. Successful creation returns HTTP 201 and the saved record.
 
 ### Analytics calculation
 
@@ -204,7 +204,7 @@ For each Asia/Kolkata calendar date, HealthTrack averages every symptom severity
 
 ### PDF report
 
-The PDF covers the same inclusive calendar range, groups multiple submissions by local date while retaining each submission's time and symptom entries, and displays dates newest first. It includes patient details, symptoms and individual severity values, page numbers, and a disclaimer that it is not a diagnosis or prescription. Reports contain no medicine details and are intended for patients to download and share outside the application.
+The PDF covers the same inclusive calendar range, groups multiple submissions by local date while retaining each submission's time and symptom entries, and displays dates newest first. It includes a daily average severity chart, patient details, symptoms and individual severity values, page numbers, and a disclaimer that it is not a diagnosis or prescription. Reports contain no medicine details and are intended for patients to download and share outside the application.
 
 ## Testing
 
@@ -212,6 +212,13 @@ Run backend unit tests:
 
 ```powershell
 Set-Location .\server
+npm test
+```
+
+Run frontend history filtering and ordering tests:
+
+```powershell
+Set-Location .\client
 npm test
 ```
 

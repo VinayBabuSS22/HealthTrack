@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHealthReportDocument } = require('../services/reportService');
+const {
+  createHealthReportDocument,
+  getDailySeverityAverages,
+} = require('../services/reportService');
 const { getCalendarDateRange } = require('../utils/calendarDateRange');
 
 function renderPdf(document) {
@@ -48,12 +51,13 @@ test('includes patient details and symptom information in newest-first order', a
     createHealthReportDocument({ patient: makePatient(), records, range }),
   );
   const pdfText = extractPdfText(buffer);
-  const newestDate = pdfText.indexOf('wednesday2december2026');
-  const olderDate = pdfText.indexOf('tuesday1december2026');
+  const newestDate = pdfText.indexOf('2dec1130am');
+  const olderDate = pdfText.indexOf('1dec1130am');
 
   assert(pdfText.includes('patienthealthhistoryreport'));
   assert(pdfText.includes('pat001'));
   assert(pdfText.includes('aaravsharma'));
+  assert(pdfText.includes('dailyaverageseverity'));
   assert(pdfText.includes('headache'));
   assert(pdfText.includes('cough'));
   assert(!pdfText.includes('legacymedicine'));
@@ -83,9 +87,35 @@ test('keeps same-day symptom submissions separate and newest first', async () =>
   const laterRecord = pdfText.indexOf('latersymptom');
   const earlierRecord = pdfText.indexOf('earliersymptom');
 
-  assert.equal((pdfText.match(/wednesday2december2026/g) || []).length, 1);
+  assert(pdfText.includes('2dec530pm'));
+  assert(pdfText.includes('2dec830am'));
   assert(laterRecord >= 0);
   assert(earlierRecord > laterRecord);
+});
+
+test('calculates daily averages across symptoms and omits dates without records', () => {
+  const averages = getDailySeverityAverages([
+    {
+      timestamp: new Date('2026-12-02T03:00:00.000Z'),
+      symptoms: [
+        { description: 'Earlier', severity: 4 },
+        { description: 'Another', severity: 8 },
+      ],
+    },
+    {
+      timestamp: new Date('2026-12-02T12:00:00.000Z'),
+      symptoms: [{ description: 'Later', severity: 6 }],
+    },
+    {
+      timestamp: new Date('2026-12-04T06:00:00.000Z'),
+      symptoms: [{ description: 'Later date', severity: 9 }],
+    },
+  ]);
+
+  assert.deepEqual(averages, [
+    { date: '2026-12-02', averageSeverity: 6 },
+    { date: '2026-12-04', averageSeverity: 9 },
+  ]);
 });
 
 test('renders a useful empty state when the reporting period has no records', async () => {
@@ -100,7 +130,28 @@ test('renders a useful empty state when the reporting period has no records', as
   assert(pdfText.includes('aaravsharma'));
 });
 
-test('paginates long reports and adds page numbers', async () => {
+test('fits a typical 30-day symptom history into two pages with the chart', () => {
+  const range = getCalendarDateRange(30, new Date('2026-12-07T18:00:00.000Z'));
+  const records = Array.from({ length: 30 }, (_, index) => ({
+    _id: `daily-${index}`,
+    timestamp: new Date(Date.UTC(2026, 10, 8 + index, 4)),
+    symptoms: [
+      {
+        description: ['Headache', 'Fatigue', 'Nausea'][index % 3],
+        severity: (index % 10) + 1,
+      },
+    ],
+  }));
+  const document = createHealthReportDocument({
+    patient: makePatient(),
+    records,
+    range,
+  });
+
+  assert.equal(document.bufferedPageRange().count, 2);
+});
+
+test('paginates long reports compactly and adds page numbers', async () => {
   const range = getCalendarDateRange(30, new Date('2026-12-07T18:00:00.000Z'));
   const records = Array.from({ length: 40 }, (_, index) => ({
     _id: `entry-${index}`,
@@ -120,6 +171,7 @@ test('paginates long reports and adds page numbers', async () => {
   const pageCount = pageFooters.length;
 
   assert(pageCount > 1);
+  assert(pageCount <= 4, `Expected at most 4 pages, found ${pageCount}.`);
   assert(pageFooters.every((match, index) => Number(match[1]) === index + 1));
   assert(pageFooters.every((match) => Number(match[2]) === pageCount));
   assert(pdfText.includes(`page1of${pageCount}`.toLowerCase()));

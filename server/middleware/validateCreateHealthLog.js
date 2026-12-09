@@ -32,13 +32,23 @@ function validateCreateHealthLog(body) {
       throw new HttpError(400, `Symptom ${index + 1} requires a nonempty description.`);
     }
 
+    if (symptom.description.length > 120) {
+      throw new HttpError(
+        400,
+        `Symptom ${index + 1} description must be 120 characters or fewer.`,
+      );
+    }
+
     if (
       typeof symptom.severity !== 'number' ||
-      !Number.isFinite(symptom.severity) ||
+      !Number.isInteger(symptom.severity) ||
       symptom.severity < 1 ||
       symptom.severity > 10
     ) {
-      throw new HttpError(400, `Symptom ${index + 1} severity must be a number from 1 to 10.`);
+      throw new HttpError(
+        400,
+        `Symptom ${index + 1} severity must be an integer from 1 to 10.`,
+      );
     }
 
     return {

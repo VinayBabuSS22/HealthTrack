@@ -17,6 +17,7 @@ import {
   Route,
   Routes,
   useNavigate,
+  useLocation,
 } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth.js'
 import FullHistoryPage from './pages/FullHistoryPage.jsx'
@@ -37,6 +38,7 @@ const navigationItems = [
 function AuthenticatedLayout() {
   const { patient, signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
 
@@ -67,7 +69,7 @@ function AuthenticatedLayout() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${location.pathname === '/dashboard' ? ' dashboard-shell' : ''}`}>
       <header className="topbar">
         <button
           className={`menu-toggle${sidebarOpen ? ' is-open' : ''}`}

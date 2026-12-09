@@ -65,7 +65,7 @@ function SymptomSeverityChart({
           <p className="analytics-subtitle">Average symptom severity over the last 30 days.</p>
         </div>
         <button
-          className="button button-secondary analytics-report-button"
+          className="button button-soft analytics-report-button"
           type="button"
           onClick={onDownloadReport}
           disabled={reportStatus === 'downloading'}
@@ -117,14 +117,14 @@ function SymptomSeverityChart({
                 margin={{ top: 14, right: 12, bottom: 0, left: -14 }}
               >
                 <CartesianGrid
-                  stroke="#e9f0f1"
+                  stroke="var(--ht-border)"
                   strokeDasharray="4 5"
                   vertical={false}
                 />
                 <XAxis
                   dataKey="date"
                   tickFormatter={formatTick}
-                  tick={{ fill: '#829398', fontSize: 10 }}
+                  tick={{ fill: 'var(--ht-muted)', fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
                   minTickGap={18}
@@ -134,23 +134,23 @@ function SymptomSeverityChart({
                   domain={[1, 10]}
                   ticks={Array.from({ length: 10 }, (_, index) => index + 1)}
                   interval={0}
-                  tick={{ fill: '#829398', fontSize: 10 }}
+                  tick={{ fill: 'var(--ht-muted)', fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
                   width={34}
                 />
                 <Tooltip
                   content={<SeverityTooltip />}
-                  cursor={{ stroke: '#c7d9d9', strokeDasharray: '4 4' }}
+                  cursor={{ stroke: 'var(--ht-border)', strokeDasharray: '4 4' }}
                 />
                 <Line
                   type="linear"
                   dataKey="averageSeverity"
                   name="Daily average severity"
-                  stroke="#278481"
+                  stroke="var(--ht-health)"
                   strokeWidth={2.5}
-                  dot={{ r: 3, fill: '#fff', strokeWidth: 2, stroke: '#278481' }}
-                  activeDot={{ r: 5, fill: '#278481', stroke: '#fff', strokeWidth: 2 }}
+                  dot={{ r: 3, fill: 'var(--ht-surface)', strokeWidth: 2, stroke: 'var(--ht-health)' }}
+                  activeDot={{ r: 5, fill: 'var(--ht-health)', stroke: 'var(--ht-surface)', strokeWidth: 2 }}
                   connectNulls={false}
                 />
               </LineChart>

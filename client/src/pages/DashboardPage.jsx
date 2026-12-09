@@ -176,7 +176,6 @@ function DashboardPage() {
         showViewAll
         showKicker={false}
         showColumnHeaders={false}
-        sortOrder="desc"
       />
       <ScrollNavigationButtons />
 

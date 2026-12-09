@@ -25,6 +25,20 @@ test('normalizes multiple symptom entries without accepting client ownership', (
   });
 });
 
+test('accepts descriptions up to 120 characters and rejects longer descriptions', () => {
+  const description = 'x'.repeat(120);
+
+  assert.equal(
+    validateCreateHealthLog({
+      symptoms: [{ description, severity: 10 }],
+    }).symptoms[0].description.length,
+    120,
+  );
+  assertInvalid({
+    symptoms: [{ description: `${description}x`, severity: 10 }],
+  });
+});
+
 test('rejects client-supplied patient identifiers and legacy fields', () => {
   const validSymptoms = [{ description: 'Pain', severity: 8 }];
 
@@ -49,6 +63,7 @@ test('rejects malformed, incomplete, and out-of-range symptom input', () => {
     { symptoms: [{ description: ' ', severity: 4 }] },
     { symptoms: [{ description: 'Pain', severity: 0 }] },
     { symptoms: [{ description: 'Pain', severity: 11 }] },
+    { symptoms: [{ description: 'Pain', severity: 1.5 }] },
     { symptoms: [{ description: 'Pain' }] },
     { symptoms: [{ description: 'Pain', severity: '8' }] },
   ];

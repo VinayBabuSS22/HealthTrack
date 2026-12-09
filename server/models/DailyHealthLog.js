@@ -6,12 +6,17 @@ const symptomSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 120,
     },
     severity: {
       type: Number,
       required: true,
       min: 1,
       max: 10,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Severity must be an integer from 1 to 10.',
+      },
     },
   },
   { _id: false }

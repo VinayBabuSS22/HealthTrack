@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ClipboardList, Filter, LoaderCircle, RefreshCw } from 'lucide-react'
+import { filterAndSortHistoryRecords } from '../utils/historyRecords.js'
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -14,6 +15,12 @@ const timeFormatter = new Intl.DateTimeFormat('en-IN', {
   hour: 'numeric',
   minute: '2-digit',
 })
+
+const dateFilterOptions = [
+  { value: 'all', label: 'All records' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 90 days' },
+]
 
 function formatTimestamp(timestamp) {
   const date = new Date(timestamp)
@@ -33,6 +40,11 @@ function getSymptomLabel(description, patientName) {
   return label || description
 }
 
+function capitalizeFirstLetter(value) {
+  const text = String(value ?? '').trim()
+  return text ? `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}` : text
+}
+
 function HealthHistory({
   title = 'Your Symptom History',
   description = 'All recorded symptoms, oldest first.',
@@ -44,31 +56,33 @@ function HealthHistory({
   showViewAll = false,
   showKicker = true,
   showColumnHeaders = true,
-  sortOrder = 'asc',
   showFilter = false,
 }) {
-  const sortDirection = sortOrder === 'desc' ? -1 : 1
+  const [dateFilter, setDateFilter] = useState({ range: 'all', asOf: null })
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const visibleRecords = useMemo(
+    () => filterAndSortHistoryRecords(records, dateFilter.range, dateFilter.asOf),
+    [dateFilter, records],
+  )
+
   const allSymptoms = useMemo(
     () =>
-      [...records]
-        .sort((first, second) => {
-          const timeDifference =
-            new Date(first.timestamp).getTime() - new Date(second.timestamp).getTime()
-          return (
-            sortDirection *
-            (timeDifference || String(first._id).localeCompare(String(second._id)))
-          )
-        })
-        .flatMap((record) =>
-          (record.symptoms || []).map((symptom, index) => ({
-            key: `${record._id}-${index}`,
-            timestamp: record.timestamp,
-            description: getSymptomLabel(symptom.description, patientName),
-            severity: symptom.severity,
-          })),
-        ),
-    [patientName, records, sortDirection],
+      visibleRecords.flatMap((record) =>
+        (record.symptoms || []).map((symptom, index) => ({
+          key: `${record._id}-${index}`,
+          timestamp: record.timestamp,
+          description: capitalizeFirstLetter(
+            getSymptomLabel(symptom.description, patientName),
+          ),
+          severity: symptom.severity,
+        })),
+      ),
+    [patientName, visibleRecords],
   )
+  const selectedFilterLabel =
+    dateFilterOptions.find(({ value }) => value === dateFilter.range)?.label ||
+    'All records'
+
   return (
     <section className="history-section" aria-labelledby="history-heading">
       <header className="history-section-header">
@@ -83,13 +97,39 @@ function HealthHistory({
           <div className="history-header-actions">
             {showFilter && (
               <div className="history-filter">
-                <span
-                  className="history-filter-trigger active"
-                  aria-hidden="true"
-                  title="Filter"
+                <button
+                  className={`history-filter-trigger${isFilterOpen ? ' active' : ''}`}
+                  type="button"
+                  aria-label={`Filter symptom history: ${selectedFilterLabel}`}
+                  aria-expanded={isFilterOpen}
+                  aria-controls="history-filter-options"
+                  onClick={() => setIsFilterOpen((open) => !open)}
                 >
                   <Filter size={17} aria-hidden="true" />
-                </span>
+                </button>
+                {isFilterOpen && (
+                  <div
+                    className="history-filter-options"
+                    id="history-filter-options"
+                    role="group"
+                    aria-label="Filter symptom history by date"
+                  >
+                    {dateFilterOptions.map(({ value, label }) => (
+                      <button
+                        className="history-filter-option"
+                        type="button"
+                        key={value}
+                        aria-pressed={dateFilter.range === value}
+                        onClick={() => {
+                          setDateFilter({ range: value, asOf: new Date() })
+                          setIsFilterOpen(false)
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {showViewAll && (
@@ -130,8 +170,16 @@ function HealthHistory({
           <span className="history-empty-icon">
             <ClipboardList size={22} aria-hidden="true" />
           </span>
-          <h3>No symptom records yet</h3>
-          <p>Your recorded symptoms will appear here.</p>
+          <h3>
+            {showFilter && dateFilter.range !== 'all' && records.length > 0
+              ? `No symptom records in the last ${dateFilter.range} days`
+              : 'No symptom records yet'}
+          </h3>
+          <p>
+            {showFilter && dateFilter.range !== 'all' && records.length > 0
+              ? 'Try another date range or choose All records.'
+              : 'Your recorded symptoms will appear here.'}
+          </p>
         </div>
       )}
 
@@ -153,7 +201,14 @@ function HealthHistory({
                   <td>{formatTimestamp(symptom.timestamp)}</td>
                   <td>{symptom.description}</td>
                   <td>
-                    <span className="severity-value">{symptom.severity}/10</span>
+                    <span
+                      className="severity-value"
+                      style={{
+                        '--severity-color': `var(--ht-severity-${symptom.severity}, var(--ht-health))`,
+                      }}
+                    >
+                      {symptom.severity}/10
+                    </span>
                   </td>
                 </tr>
               ))}

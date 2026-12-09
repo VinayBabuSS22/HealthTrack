@@ -39,3 +39,24 @@ test('builds repeatable timestamps for the same run date', () => {
     secondRun.map(({ timestamp }) => timestamp.toISOString())
   );
 });
+
+test('rejects fractional severity and descriptions over the schema limit', async () => {
+  const invalidRecords = [
+    {
+      patientId: 'PAT001',
+      timestamp: new Date('2026-12-07T12:15:00.000Z'),
+      symptoms: [{ description: 'Headache', severity: 1.5 }],
+    },
+    {
+      patientId: 'PAT001',
+      timestamp: new Date('2026-12-07T12:15:00.000Z'),
+      symptoms: [{ description: 'x'.repeat(121), severity: 1 }],
+    },
+  ];
+
+  for (const record of invalidRecords) {
+    await assert.rejects(new DailyHealthLog(record).validate(), {
+      name: 'ValidationError',
+    });
+  }
+});

@@ -34,7 +34,7 @@ function SignInPage() {
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page auth-page-signin">
       <section className="auth-card" aria-labelledby="signin-heading">
         <Link className="auth-brand" to="/signin" aria-label="HealthTrack sign in">
           HealthTrack
