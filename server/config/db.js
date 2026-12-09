@@ -7,7 +7,19 @@ async function connectDatabase() {
     throw new Error('MONGODB_URI is required to connect to MongoDB.');
   }
 
-  await mongoose.connect(MONGODB_URI);
+  try {
+    await mongoose.connect(MONGODB_URI);
+  } catch (error) {
+    if (error.code === 'ECONNREFUSED' && error.syscall === 'querySrv') {
+      throw new Error(
+        `MongoDB Atlas SRV DNS lookup failed for ${error.hostname}. Check DNS/network access or use Atlas's standard mongodb:// connection string.`,
+        { cause: error },
+      );
+    }
+
+    throw error;
+  }
+
   console.log('MongoDB connected.');
 }
 

@@ -7,7 +7,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { LoaderCircle, RefreshCw, TrendingUp } from 'lucide-react'
+import { Download, LoaderCircle, RefreshCw, TrendingUp } from 'lucide-react'
 
 const tickFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -48,14 +48,22 @@ function SeverityTooltip({ active, payload, label }) {
   )
 }
 
-function SymptomSeverityChart({ data, status, error, onRetry }) {
+function SymptomSeverityChart({
+  data,
+  status,
+  error,
+  onRetry,
+  onDownloadReport,
+  reportStatus,
+  reportError,
+}) {
   return (
     <section className="analytics-card" aria-labelledby="analytics-heading">
       <header className="analytics-header">
         <div>
           <p className="section-kicker">30-DAY ANALYTICS</p>
-          <h2 id="analytics-heading">Symptom Severity Trend</h2>
-          <p className="analytics-subtitle">Daily Average · Last 30 Days</p>
+          <h2 id="analytics-heading">Your Health Analytics</h2>
+          <p className="analytics-subtitle">Average symptom severity over the last 30 days.</p>
         </div>
         <span className="analytics-icon" aria-hidden="true">
           <TrendingUp size={19} />
@@ -114,8 +122,8 @@ function SymptomSeverityChart({ data, status, error, onRetry }) {
                   tickMargin={10}
                 />
                 <YAxis
-                  domain={[0, 10]}
-                  ticks={[0, 2, 4, 6, 8, 10]}
+                  domain={[1, 10]}
+                  ticks={[1, 3, 5, 7, 10]}
                   tick={{ fill: '#829398', fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
@@ -143,6 +151,28 @@ function SymptomSeverityChart({ data, status, error, onRetry }) {
           </p>
         </>
       )}
+      <div className="analytics-report-action">
+        {reportError && (
+          <p className="report-download-error" role="alert">
+            {reportError}
+          </p>
+        )}
+        <button
+          className="text-button"
+          type="button"
+          onClick={onDownloadReport}
+          disabled={reportStatus === 'downloading'}
+        >
+          {reportStatus === 'downloading' ? (
+            <LoaderCircle size={15} className="spin" aria-hidden="true" />
+          ) : (
+            <Download size={15} aria-hidden="true" />
+          )}
+          {reportStatus === 'downloading'
+            ? 'Preparing PDF report…'
+            : 'Download PDF Report'}
+        </button>
+      </div>
     </section>
   )
 }

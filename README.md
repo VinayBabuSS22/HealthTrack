@@ -84,6 +84,16 @@ The registration flow uses a MongoDB transaction, so the MongoDB deployment must
 
 For development only, the server can generate an ephemeral session secret when `SESSION_SECRET` is absent; sessions will not survive a server restart. Production startup requires an explicitly configured secret. Never use a public or shared secret.
 
+### Atlas DNS connection troubleshooting
+
+If startup reports `querySrv ECONNREFUSED` for `_mongodb._tcp...`, Node.js cannot resolve the Atlas SRV record through the current DNS/network configuration. Check whether the network or VPN blocks DNS queries and verify the Atlas hostname in `server/.env`. On Windows, test SRV lookup with:
+
+```powershell
+Resolve-DnsName -Name "_mongodb._tcp.<your-cluster-host>" -Type SRV
+```
+
+If SRV lookups are blocked but the Atlas hosts are reachable, copy Atlas's **standard `mongodb://` connection string** from its Connect/Drivers page into `MONGODB_URI`. Do not construct it by simply replacing `mongodb+srv://` with `mongodb://`; the standard URI includes the required replica-set hosts and options. Keep its credentials private.
+
 ## Install and run
 
 Install dependencies in separate terminals:

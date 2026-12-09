@@ -13,7 +13,7 @@ function getSubmissionError(error) {
   return 'Could not connect to HealthTrack. Your entries are still here; check your connection and try again.'
 }
 
-function HealthLogForm({ patient, onSubmit }) {
+function HealthLogForm({ patient, onSubmit, onCancel }) {
   const nextSymptomId = useRef(2)
   const [symptoms, setSymptoms] = useState([{ id: 1, description: '', severity: '' }])
   const [errors, setErrors] = useState({})
@@ -208,19 +208,31 @@ function HealthLogForm({ patient, onSubmit }) {
 
       <div className="form-actions">
         <p>Severity is a personal rating from 1 (mild) to 10 (severe).</p>
-        <button className="button button-primary submit-button" type="submit" disabled={isSaving}>
-          {isSaving ? (
-            <>
-              <span className="button-spinner" aria-hidden="true" />
-              Saving…
-            </>
-          ) : (
-            <>
-              Save health update
-              <span aria-hidden="true">→</span>
-            </>
+        <div className="form-action-buttons">
+          {onCancel && (
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={onCancel}
+              disabled={isSaving}
+            >
+              Back to Dashboard
+            </button>
           )}
-        </button>
+          <button className="button button-primary submit-button" type="submit" disabled={isSaving}>
+            {isSaving ? (
+              <>
+                <span className="button-spinner" aria-hidden="true" />
+                Saving…
+              </>
+            ) : (
+              <>
+                Save health update
+                <span aria-hidden="true">→</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </form>
   )

@@ -1,11 +1,5 @@
-import {
-  Activity,
-  CalendarDays,
-  Clock3,
-  ClipboardList,
-  LoaderCircle,
-  RefreshCw,
-} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ClipboardList, LoaderCircle, RefreshCw } from 'lucide-react'
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -22,42 +16,61 @@ const timeFormatter = new Intl.DateTimeFormat('en-IN', {
 
 function formatTimestamp(timestamp) {
   const date = new Date(timestamp)
-  if (Number.isNaN(date.getTime())) {
-    return { date: 'Date unavailable', time: '' }
-  }
-
-  return {
-    date: dateFormatter.format(date),
-    time: timeFormatter.format(date),
-  }
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return `${dateFormatter.format(date)}, ${timeFormatter.format(date)} IST`
 }
 
-function HealthHistory({ records, status, error, onRetry }) {
-  const orderedRecords = [...records].sort(
-    (first, second) => new Date(first.timestamp) - new Date(second.timestamp),
-  )
+function HealthHistory({
+  title = 'Your Symptom History',
+  description = 'All recorded symptoms, oldest first.',
+  records,
+  status,
+  error,
+  onRetry,
+  showViewAll = false,
+}) {
+  const orderedSymptoms = [...records]
+    .sort((first, second) => {
+      const timeDifference =
+        new Date(first.timestamp).getTime() - new Date(second.timestamp).getTime()
+      return timeDifference || String(first._id).localeCompare(String(second._id))
+    })
+    .flatMap((record) =>
+      (record.symptoms || []).map((symptom, index) => ({
+        key: `${record._id}-${index}`,
+        timestamp: record.timestamp,
+        description: symptom.description,
+        severity: symptom.severity,
+      })),
+    )
 
   return (
     <section className="history-section" aria-labelledby="history-heading">
       <header className="history-section-header">
         <div>
           <p className="section-kicker">YOUR JOURNAL</p>
-          <h2 id="history-heading">Health history</h2>
-          <p className="history-description">
-            Saved updates, from oldest to newest. Times shown in IST.
-          </p>
+          <h2 id="history-heading">{title}</h2>
+          <p className="history-description">{description}</p>
         </div>
-        {status === 'ready' && orderedRecords.length > 0 && (
-          <span className="history-count">
-            {orderedRecords.length} {orderedRecords.length === 1 ? 'update' : 'updates'}
-          </span>
+        {status === 'ready' && (
+          <div className="history-header-actions">
+            <span className="history-count">
+              {orderedSymptoms.length}{' '}
+              {orderedSymptoms.length === 1 ? 'symptom' : 'symptoms'}
+            </span>
+            {showViewAll && (
+              <Link className="text-button view-history-link" to="/history">
+                View Full History <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
         )}
       </header>
 
       {status === 'loading' && (
         <div className="history-state" role="status">
           <LoaderCircle size={19} className="spin" aria-hidden="true" />
-          <span>Loading your saved health updates…</span>
+          <span>Loading symptom records…</span>
         </div>
       )}
 
@@ -68,7 +81,7 @@ function HealthHistory({ records, status, error, onRetry }) {
             className="text-button"
             type="button"
             onClick={onRetry}
-            aria-label="Retry loading health history"
+            aria-label="Retry loading symptom history"
           >
             <RefreshCw size={15} aria-hidden="true" />
             Try again
@@ -76,61 +89,39 @@ function HealthHistory({ records, status, error, onRetry }) {
         </div>
       )}
 
-      {status === 'ready' && orderedRecords.length === 0 && (
+      {status === 'ready' && orderedSymptoms.length === 0 && (
         <div className="history-empty">
           <span className="history-empty-icon">
             <ClipboardList size={22} aria-hidden="true" />
           </span>
-          <h3>No health updates yet</h3>
-          <p>Your saved health updates will appear here.</p>
+          <h3>No symptom records yet</h3>
+          <p>Your recorded symptoms will appear here.</p>
         </div>
       )}
 
-      {status === 'ready' && orderedRecords.length > 0 && (
-        <ol className="history-list">
-          {orderedRecords.map((record, index) => {
-            const formatted = formatTimestamp(record.timestamp)
-
-            return (
-              <li className="history-item" key={record._id}>
-                <article className="history-entry">
-                  <header className="history-entry-date">
-                    <span className="history-date-icon">
-                      <CalendarDays size={17} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3>{formatted.date}</h3>
-                      <p>
-                        <Clock3 size={12} aria-hidden="true" />
-                        {formatted.time} IST
-                      </p>
-                    </div>
-                    <span className="history-entry-number">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                  </header>
-
-                  <div className="history-entry-content">
-                    <section className="history-detail">
-                      <h4>
-                        <Activity size={14} aria-hidden="true" />
-                        Symptoms
-                      </h4>
-                      <ul className="history-symptoms">
-                        {record.symptoms.map((symptom, symptomIndex) => (
-                          <li key={`${symptom.description}-${symptomIndex}`}>
-                            <span>{symptom.description}</span>
-                            <span className="severity-value">{symptom.severity} / 10</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  </div>
-                </article>
-              </li>
-            )
-          })}
-        </ol>
+      {status === 'ready' && orderedSymptoms.length > 0 && (
+        <div className="history-table-scroll">
+          <table className="history-table">
+            <thead>
+              <tr>
+                <th scope="col">Date &amp; Time</th>
+                <th scope="col">Symptom</th>
+                <th scope="col">Severity</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orderedSymptoms.map((symptom) => (
+                <tr key={symptom.key}>
+                  <td>{formatTimestamp(symptom.timestamp)}</td>
+                  <td>{symptom.description}</td>
+                  <td>
+                    <span className="severity-value">{symptom.severity}/10</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )
