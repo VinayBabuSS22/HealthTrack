@@ -4,10 +4,10 @@
   "description": "HealthTrack backend API",
   "main": "server.js",
   "scripts": {
-    "start": "node --require ./dns-bootstrap.js server.js",
+    "start": "node server.js",
     "dev": "nodemon --require ./dns-bootstrap.js server.js",
     "seed": "node scripts/seed.js",
-    "test": "node --test tests/validateCreateHealthLog.test.js tests/seed.test.js tests/calendarDateRange.test.js tests/authMiddleware.test.js tests/validateAuth.test.js tests/reportService.test.js tests/patientIdService.test.js tests/healthcheck.test.js tests/productionConfig.test.js tests/sessionCookieOptions.test.js"
+    "test": "node --test tests/validateCreateHealthLog.test.js tests/seed.test.js tests/calendarDateRange.test.js tests/authMiddleware.test.js tests/validateAuth.test.js tests/reportService.test.js tests/patientIdService.test.js tests/healthcheck.test.js tests/productionConfig.test.js tests/sessionCookieOptions.test.js tests/errorHandler.test.js"
   },
   "keywords": [],
   "author": "",

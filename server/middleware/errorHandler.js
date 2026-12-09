@@ -29,11 +29,20 @@ function errorHandler(error, req, res, next) {
   if (error.name === 'ValidationError' || error.name === 'CastError') {
     return res.status(400).json({
       success: false,
-      error: { message: error.message },
+      error: {
+        message:
+          process.env.NODE_ENV === 'production'
+            ? 'Request data is invalid.'
+            : error.message,
+      },
     });
   }
 
-  console.error('Unexpected API error:', error);
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Unexpected API error.');
+  } else {
+    console.error('Unexpected API error:', error);
+  }
   return res.status(500).json({
     success: false,
     error: { message: 'An unexpected server error occurred.' },

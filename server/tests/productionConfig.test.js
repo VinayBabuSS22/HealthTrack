@@ -14,26 +14,26 @@ function loadProductionConfig(clientOrigin) {
       ...process.env,
       NODE_ENV: 'production',
       SESSION_SECRET: sessionSecret,
-      CLIENT_ORIGIN: clientOrigin,
+      CLIENT_URL: clientOrigin,
     },
   });
 }
 
-test('production startup rejects a missing frontend origin', () => {
+test('production startup rejects a missing frontend URL', () => {
   const result = loadProductionConfig('');
 
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /CLIENT_ORIGIN must be set/);
+  assert.match(result.stderr, /CLIENT_URL must be set/);
 });
 
-test('production startup rejects a localhost frontend origin', () => {
+test('production startup rejects a localhost frontend URL', () => {
   const result = loadProductionConfig('http://localhost:5173');
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /public frontend HTTPS origin/);
 });
 
-test('production startup accepts an exact public HTTPS frontend origin', () => {
+test('production startup accepts an exact public HTTPS frontend URL', () => {
   const result = loadProductionConfig('https://healthtrack.example');
 
   assert.equal(result.status, 0, result.stderr);

@@ -10,7 +10,7 @@ is assigned by the hosting platform. JSON API success responses use
 The API uses a MongoDB-backed session cookie named `healthtrack.sid`. Browser
 requests must include credentials. Requests that change state also require the
 session-bound token in `X-CSRF-Token`. The server permits only its configured
-`CLIENT_ORIGIN`.
+`CLIENT_URL`.
 
 Authentication endpoints are limited to 10 attempts per 15-minute window.
 Unless noted otherwise, protected routes return `401` when the request has no
@@ -177,5 +177,6 @@ range as analytics.
 
 Invalid JSON returns `400`; a JSON body larger than 16 KB returns `413`.
 Unknown API paths return `404`. Unexpected server failures return `500` with a
-generic message; sensitive error details are logged server-side and are not
-returned to the client.
+generic message. Production logs omit exception details; development logs
+include diagnostic details. Validation and cast errors return a generic message
+in production rather than exposing internal values.

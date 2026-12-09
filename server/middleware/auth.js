@@ -20,7 +20,7 @@ function issueCsrfToken(req, res) {
 
 function requireCsrf(req, res, next) {
   const origin = req.get('origin');
-  const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
   const providedToken = req.get('x-csrf-token');
   const expectedToken = req.session?.csrfToken;
 

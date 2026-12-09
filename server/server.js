@@ -19,7 +19,7 @@ const getSessionCookieOptions = require('./utils/sessionCookieOptions');
 const app = express();
 const port = Number(process.env.PORT) || 5000;
 const isProduction = process.env.NODE_ENV === 'production';
-const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
 const sessionLifetimeMs = 8 * 60 * 60 * 1000;
 const sessionSecret = process.env.SESSION_SECRET;
 let apiConfigured = false;
@@ -29,28 +29,28 @@ if (isProduction) {
     throw new Error('SESSION_SECRET must contain at least 32 characters in production.');
   }
 
-  if (!process.env.CLIENT_ORIGIN) {
-    throw new Error('CLIENT_ORIGIN must be set to the frontend HTTPS origin in production.');
+  if (!process.env.CLIENT_URL) {
+    throw new Error('CLIENT_URL must be set to the frontend HTTPS origin in production.');
   }
 
-  let parsedClientOrigin;
+  let parsedClientUrl;
   try {
-    parsedClientOrigin = new URL(clientOrigin);
+    parsedClientUrl = new URL(clientUrl);
   } catch {
-    throw new Error('CLIENT_ORIGIN must be a valid frontend HTTPS origin in production.');
+    throw new Error('CLIENT_URL must be a valid frontend HTTPS origin in production.');
   }
 
   if (
-    parsedClientOrigin.protocol !== 'https:' ||
-    parsedClientOrigin.origin !== clientOrigin ||
-    ['localhost', '127.0.0.1', '[::1]'].includes(parsedClientOrigin.hostname)
+    parsedClientUrl.protocol !== 'https:' ||
+    parsedClientUrl.origin !== clientUrl ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(parsedClientUrl.hostname)
   ) {
-    throw new Error('CLIENT_ORIGIN must be the exact public frontend HTTPS origin in production.');
+    throw new Error('CLIENT_URL must be the exact public frontend HTTPS origin in production.');
   }
 }
 
 app.use(helmet());
-app.use(cors({ origin: clientOrigin, credentials: true }));
+app.use(cors({ origin: clientUrl, credentials: true }));
 app.use(morgan(':method :status :response-time ms'));
 app.use(express.json({ limit: '16kb' }));
 app.get('/health', (req, res) => {
@@ -103,14 +103,18 @@ async function startServer() {
   await connectDatabase();
   configureApi();
 
-  return app.listen(port, () => {
+  return app.listen(port, '0.0.0.0', () => {
     console.log(`HealthTrack API listening on port ${port}.`);
   });
 }
 
 if (require.main === module) {
   startServer().catch((error) => {
-    console.error('Unable to start HealthTrack API:', error.message);
+    if (isProduction) {
+      console.error('Unable to start HealthTrack API. Check server configuration and MongoDB connectivity.');
+    } else {
+      console.error('Unable to start HealthTrack API:', error.message);
+    }
     process.exitCode = 1;
   });
 }

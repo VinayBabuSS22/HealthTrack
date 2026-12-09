@@ -70,7 +70,7 @@ API methods, authentication requirements, request and response shapes, status co
 
 ## Environment and local setup
 
-Requirements: Node.js 22, npm, a MongoDB Atlas cluster/database user, and network access to the database.
+Requirements: Node.js 22.12 or newer, npm, a MongoDB Atlas cluster/database user, and network access to the database. Vite 8 requires Node.js `^20.19.0 || >=22.12.0`; Node.js 22.12+ meets the frontend and backend dependency requirements.
 
 | Variable | Project | Purpose |
 | --- | --- | --- |
@@ -78,8 +78,8 @@ Requirements: Node.js 22, npm, a MongoDB Atlas cluster/database user, and networ
 | `PORT` | Server | Listener port; supplied by Render in production. |
 | `MONGODB_URI` | Server | MongoDB connection string. Never commit its credentials. |
 | `SESSION_SECRET` | Server | Session signing secret; production requires at least 32 characters. |
-| `CLIENT_ORIGIN` | Server | Exact browser origin allowed by CORS and CSRF checks. |
-| `VITE_API_BASE_URL` | Client | API base URL embedded at build time, including `/api`. Never place server secrets in a `VITE_` variable. |
+| `CLIENT_URL` | Server | Exact browser origin allowed by CORS and CSRF checks. |
+| `VITE_API_URL` | Client | API base URL embedded at build time, including `/api`. Never place server secrets in a `VITE_` variable. |
 
 Copy the example files and configure the server:
 
@@ -100,13 +100,13 @@ npm install
 npm run dev
 ```
 
-Set `VITE_API_BASE_URL` in `client/.env` if the API is not at `http://localhost:5000/api`. In development, the server defaults to port `5000` and the client origin `http://localhost:5173`. Production requires an explicit public HTTPS `CLIENT_ORIGIN` without a trailing slash and an explicit strong `SESSION_SECRET`.
+Set `VITE_API_URL` in `client/.env` if the API is not at `http://localhost:5000/api`. In development, the server defaults to port `5000` and the client URL to `http://localhost:5173`. Production requires an explicit public HTTPS `CLIENT_URL` without a trailing slash and an explicit strong `SESSION_SECRET`.
 
 The optional synthetic seed script can be run from `server/` with `npm run seed`; it creates/updates the separate unowned `PAT001` demonstration profile and does not run automatically.
 
 ### Atlas DNS note
 
-During this preparation, PowerShell's SRV lookup returned records, but a fresh Node/Mongoose startup still failed with `querySrv ECONNREFUSED`; the DNS issue is therefore not resolved for the backend runtime. The already-running API process returned responses, but that does not verify a clean restart. Check local DNS/network/VPN access and the Atlas hostname. If SRV lookups remain blocked, copy Atlas's standard `mongodb://` URI from its Connect/Drivers page rather than constructing one by replacing the URI scheme. Never share the connection string.
+In the current Windows environment, a fresh `npm start` using the system resolver failed with `querySrv ECONNREFUSED`; the local `npm run dev` command, which preloads the existing DNS bootstrap, connected to Atlas and passed `/health`. The production `npm start` command intentionally does not load that machine-specific resolver override, so Render uses its normal Linux DNS configuration. Never disable TLS verification or place database credentials in source files.
 
 ## Tests and checks
 
@@ -124,27 +124,29 @@ npm run build
 
 Backend tests cover request validation, auth/CSRF/ownership middleware, date ranges, synthetic seed data, report content, health status, and pagination. Frontend tests cover history filtering and ordering. These unit tests do not replace database-backed integration or production browser tests.
 
-Production Vite builds require `VITE_API_BASE_URL` to be a public HTTPS API URL ending in `/api`; the build rejects missing or localhost values so a deployment cannot silently target a developer's machine.
+Production Vite builds require `VITE_API_URL` to be a public HTTPS API URL ending in `/api`; the build rejects missing or localhost values so a deployment cannot silently target a developer's machine.
 
 ## Deployment
 
-Deployment configuration is prepared, but no public GitHub repository or hosted services are connected or deployed.
+Deployment configuration is prepared and a Git remote is configured, but no Render or Vercel deployment or production verification has been performed from this environment.
 
 ### Render backend
 
-The root [render.yaml](render.yaml) specifies service root `server`, build command `npm install`, start command `npm start`, Node runtime, and health check `/health`. Connect the repository in Render and set the following values in the Render dashboard:
+The root [render.yaml](render.yaml) specifies service root `server`, build command `npm ci`, start command `npm start`, Node runtime, and health check `/health`. Connect the repository in Render and set the following values in the Render dashboard:
 
 - `MONGODB_URI`: Atlas connection string.
 - `SESSION_SECRET`: unique random secret of at least 32 characters.
-- `CLIENT_ORIGIN`: exact deployed Vercel origin.
+- `CLIENT_URL`: exact deployed Vercel origin.
 
 Render supplies `PORT`; the blueprint sets `NODE_ENV=production`. Configure Atlas Network Access for the selected Render plan's required egress and restrict access; do not use an unrestricted `0.0.0.0/0` rule for production. The health endpoint returns only readiness status and does not expose database details.
 
 ### Vercel frontend
 
-Import the repository into Vercel with project root `client`, build command `npm run build`, and output directory `dist`. Set the build-time variable `VITE_API_BASE_URL` to the deployed Render API URL ending in `/api`. [client/vercel.json](client/vercel.json) provides an SPA rewrite. Do not configure server-only secrets in Vercel.
+Import the repository into Vercel with project root `client`, build command `npm run build`, and output directory `dist`. Set the build-time variable `VITE_API_URL` to the deployed Render API URL ending in `/api`. [client/vercel.json](client/vercel.json) provides an SPA rewrite. Do not configure server-only secrets in Vercel.
 
-After both services deploy, set Render's `CLIENT_ORIGIN` to the Vercel origin and redeploy the backend. The default Render and Vercel domains are cross-site; some browsers block third-party cookies. Custom frontend and API hostnames under the same registrable domain are preferable for reliable session behavior. Then test registration, login/logout, protected routes, symptom submission and validation, history ordering, analytics, PDF download, cross-account isolation, CORS/CSRF, and refresh/navigation using synthetic accounts. This repository does not claim that these production checks or deployments have occurred.
+After both services deploy, set Render's `CLIENT_URL` to the Vercel origin and redeploy the backend. The default Render and Vercel domains are cross-site; some browsers block third-party cookies. Custom frontend and API hostnames under the same registrable domain are preferable for reliable session behavior. Then test registration, login/logout, protected routes, symptom submission and validation, history ordering, analytics, PDF download, cross-account isolation, CORS/CSRF, and refresh/navigation using synthetic accounts. This repository does not claim that these production checks or deployments have occurred.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the step-by-step deployment procedure.
 
 ## Important decisions and limitations
 

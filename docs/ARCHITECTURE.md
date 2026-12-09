@@ -16,8 +16,8 @@ flowchart LR
 ```
 
 In production the frontend and API are deployed separately. The browser sends
-requests to the configured `VITE_API_BASE_URL`; the API only allows the exact
-`CLIENT_ORIGIN` and enables credentialed CORS.
+requests to the configured `VITE_API_URL`; the API only allows the exact
+`CLIENT_URL` and enables credentialed CORS.
 
 ## Frontend
 
@@ -42,7 +42,7 @@ middleware for authentication, CSRF, ownership checks, validation, and error
 responses. PDF layout and rendering are handled in
 [reportService.js](../server/services/reportService.js).
 
-The server listens on the hosting platform's `PORT`. `GET /health` returns
+The server listens on `0.0.0.0` and the hosting platform's `PORT`. `GET /health` returns
 `200` with `{"status":"ok"}` when Mongoose is connected, or `503` with
 `{"status":"unavailable"}` otherwise. It does not expose database details.
 
@@ -52,13 +52,13 @@ Passwords are hashed with bcrypt. Sign-in regenerates the session; session
 records are stored in MongoDB. The session cookie is HTTP-only, `SameSite=Lax`
 in local development, and `SameSite=None; Secure` in production to support the
 separate Vercel and Render origins. Production startup requires a 32-character
-session secret and an exact public HTTPS `CLIENT_ORIGIN`.
+session secret and an exact public HTTPS `CLIENT_URL`.
 
 The client first calls `GET /api/auth/csrf`. The server stores a random
 session-bound CSRF token and returns it to the client. Registration, login,
 logout, and symptom creation include that token in `X-CSRF-Token`. The server
 also rejects a state-changing request whose `Origin` differs from
-`CLIENT_ORIGIN`.
+`CLIENT_URL`.
 
 The default Render and Vercel hostnames are cross-site, so production uses a
 cross-site cookie. Some browsers or privacy settings may block third-party

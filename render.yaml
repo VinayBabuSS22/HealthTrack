@@ -3,13 +3,13 @@ services:
     name: healthtrack-api
     runtime: node
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: CLIENT_ORIGIN
+      - key: CLIENT_URL
         sync: false
       - key: MONGODB_URI
         sync: false
